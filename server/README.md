@@ -1,12 +1,16 @@
 # Fleet Manager LAN Server
 
-This is the first, isolated server foundation for the LAN multi-user edition. The existing Tkinter/SQLite application remains unchanged and is still the reference implementation.
+The LAN edition is being built in an isolated branch. The existing Tkinter/SQLite application and the repository's default branch remain unchanged.
 
-## Current scope
-- FastAPI service, PostgreSQL connection, Argon2 password hashing and JWT login.
-- Authenticated change-version endpoint for client polling.
-- Versioned PostgreSQL domain schema migration and concurrency-safe movement number sequence.
-- No production data, passwords, tokens, or database files belong in this repository.
+## Implemented API foundation
+- FastAPI, PostgreSQL connection, Argon2 password hashing and JWT login.
+- Authenticated change-version endpoint.
+- PostgreSQL domain schema migration and concurrency-safe movement number sequence.
+- Read endpoints for vehicles, drivers and movements.
+- Create/update endpoints for vehicles and drivers; create/update endpoints for movements.
+- Role enforcement: admin and operator can read/write; viewer is read-only.
+- Pydantic input validation, parameterized SQL values and transactional data-version increments.
+- The SQLite importer remains guarded and has not been run against the live database.
 
 ## Setup
 1. Install PostgreSQL on the Windows server and create an empty database and a dedicated least-privilege application role.
@@ -14,16 +18,22 @@ This is the first, isolated server foundation for the LAN multi-user edition. Th
 3. Install dependencies from `requirements-server.txt`.
 4. Run `python -m server.init_db` to create authentication and synchronization metadata.
 5. Run `python -m server.migrations` to apply the fleet-domain schema.
-6. After backing up the SQLite database and confirming the PostgreSQL domain tables are empty, run `python -m server.import_sqlite --source path/to/fleet.db --confirm-empty`. The importer opens SQLite read-only and verifies row counts and SHA-256 digests before committing.
-7. Create the first user with `python -m server.create_user`.
+6. Only after a separate SQLite backup and a verified empty PostgreSQL target, consider running the guarded importer.
+7. Create users with `python -m server.create_user`.
 8. Start with `uvicorn server.main:app --host 0.0.0.0 --port 8000`.
 
-Restrict TCP/8000 to the trusted LAN in Windows Firewall. Do not expose this service to the internet. Use a reserved LAN IP for the Windows server. Configure PostgreSQL so it is reachable only from localhost and the application connects locally.
+Restrict TCP/8000 to the trusted LAN in Windows Firewall. Do not expose this service to the internet. Configure PostgreSQL to accept application connections locally only.
 
-## Important migration warning
-The SQL migration creates the domain schema. The guarded SQLite importer is available, but has not been run against the user's live database or tested against a provisioned PostgreSQL server. Make a separate backup first and verify the import report. The GUI is not yet connected to this API.
+## API permissions
+- `admin`: read and write.
+- `operator`: read and write.
+- `viewer`: read only.
+- Every domain endpoint requires a valid bearer token.
+- Deletes are intentionally not exposed yet: the current schema has cascading foreign keys, so a generic delete could erase related movements or fuel records.
+- Movement numbers come from a PostgreSQL sequence. If a transaction fails after obtaining a number, a gap may remain; numbers are never reused.
 
-## Polling
-Clients can poll `GET /api/v1/sync/version` every 3–5 seconds. Each successful data mutation must increment the version in the same transaction. The UI must refresh only affected views and never overwrite unsaved form input.
+## Synchronization
+Every successful create/update increments `app_metadata.data_version` in the same database transaction as the data change. Clients can poll `GET /api/v1/sync/version` every 3–5 seconds. The future desktop adapter must refresh affected views only and never overwrite unsaved form input.
 
-This is a development foundation, not a production-ready deployment. Domain CRUD endpoints, permissions, audit logging, import tooling, backups/restore tests and concurrency integration tests remain before go-live.
+## Not yet production-ready
+No live PostgreSQL integration test or import has been performed. The API tests still need to be run against a provisioned test database. The Tkinter GUI is not connected yet. Authentication rate limiting, audit logging, backups/restore tests, deployment as a Windows service, and end-to-end concurrency tests remain before go-live.

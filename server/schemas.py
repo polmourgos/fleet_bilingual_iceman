@@ -32,7 +32,12 @@ class VehicleUpdate(StrictModel):
     @field_validator("plate")
     @classmethod
     def clean_plate(cls, value):
-        return value.strip().upper() if value is not None else value
+        if value is None:
+            return value
+        value = value.strip().upper()
+        if not value:
+            raise ValueError("plate cannot be blank")
+        return value
 
 
 class DriverCreate(StrictModel):

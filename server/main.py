@@ -8,7 +8,7 @@ from .security import create_access_token, decode_access_token, verify_password
 from . import services
 from .schemas import VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate
 
-app = FastAPI(title="Fleet Manager LAN API", version="0.2.0")
+app = FastAPI(title="Fleet Manager LAN API", version="0.3.0")
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -171,14 +171,14 @@ def create_movement(payload: MovementCreate, user=Depends(require_roles(*WRITE_R
 
 @app.patch("/api/v1/movements/{record_id}")
 def update_movement(record_id: int, payload: MovementUpdate, user=Depends(require_roles(*WRITE_ROLES))):
-    values = payload.model_dump(exclude_unset=True)
-    existing = _get_or_404("movements", record_id)
-    start_km = values.get("start_km", existing["start_km"])
-    end_km = values.get("end_km", existing["end_km"])
-    if end_km is not None and end_km < start_km:
-        raise HTTPException(status_code=422, detail="end_km must be greater than or equal to start_km")
     try:
-        row = services.update_record("movements", record_id, values)
+        row, error = services.update_movement(record_id, payload.model_dump(exclude_unset=True))
     except IntegrityError:
         _handle_integrity_error()
+    if error == "not_found":
+        raise HTTPException(status_code=404, detail="Record not found")
+    if error in {"vehicle_not_found", "driver_not_found"}:
+        raise HTTPException(status_code=422, detail="Vehicle or driver does not exist")
+    if error == "invalid_kilometers":
+        raise HTTPException(status_code=422, detail="end_km must be greater than or equal to start_km")
     return row

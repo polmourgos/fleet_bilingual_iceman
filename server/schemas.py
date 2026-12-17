@@ -9,10 +9,8 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def _validate_iso_date(value: str | None) -> str | None:
-    if value is None:
-        return value
-    if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+def _validate_iso_date(value: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise ValueError("date must use YYYY-MM-DD format")
     try:
         date.fromisoformat(value)
@@ -94,7 +92,10 @@ class MovementCreate(StrictModel):
     route: str | None = Field(default=None, max_length=1000)
     purpose: str | None = Field(default=None, max_length=500)
 
-    _date = field_validator("date")(_validate_iso_date)
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return _validate_iso_date(value)
 
     @model_validator(mode="after")
     def validate_kilometers(self):
@@ -112,4 +113,14 @@ class MovementUpdate(StrictModel):
     route: str | None = Field(default=None, max_length=1000)
     purpose: str | None = Field(default=None, max_length=500)
 
-    _date = field_validator("date")(_validate_iso_date)
+    @field_validator("vehicle_id", "driver_id", "date", "start_km", mode="before")
+    @classmethod
+    def reject_null_required_fields(cls, value):
+        if value is None:
+            raise ValueError("field cannot be null")
+        return value
+
+    @field_validator("date")
+    @classmethod
+    def validate_optional_date(cls, value: str) -> str:
+        return _validate_iso_date(value)

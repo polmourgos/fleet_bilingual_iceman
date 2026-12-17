@@ -21,9 +21,7 @@ def list_records(table: str, limit: int = 200):
         raise ValueError("Unsupported table")
     order = {"vehicles": "plate", "drivers": "surname, name", "movements": "movement_number DESC"}[table]
     with connect() as conn:
-        return conn.execute(
-            f"SELECT * FROM {table} ORDER BY {order} LIMIT %s", (limit,)
-        ).fetchall()
+        return conn.execute(f"SELECT * FROM {table} ORDER BY {order} LIMIT %s", (limit,)).fetchall()
 
 
 def get_record(table: str, record_id: int):
@@ -52,17 +50,16 @@ def create_record(table: str, values: dict):
 
 
 def update_record(table: str, record_id: int, values: dict):
-    allowed = {"vehicles": VEHICLE_FIELDS, "drivers": DRIVER_FIELDS, "movements": MOVEMENT_FIELDS}
+    allowed = {"vehicles": VEHICLE_FIELDS, "drivers": DRIVER_FIELDS}
     if table not in allowed:
-        raise ValueError("Unsupported update operation")
+        raise ValueError("Use the specialized movement update service for movements")
     fields = [key for key in values if key in allowed[table]]
-    if not fields:
-        return get_record(table, record_id)
-    assignments = [f"{key} = %s" for key in fields]
-    if table in {"vehicles", "drivers", "movements"}:
-        assignments.append("updated_at = CURRENT_TIMESTAMP")
-    params = [values[key] for key in fields] + [record_id]
     with connect() as conn:
+        if not fields:
+            return conn.execute(f"SELECT * FROM {table} WHERE id = %s", (record_id,)).fetchone()
+        assignments = [f"{key} = %s" for key in fields]
+        assignments.append("updated_at = CURRENT_TIMESTAMP")
+        params = [values[key] for key in fields] + [record_id]
         row = conn.execute(
             f"UPDATE {table} SET {', '.join(assignments)} WHERE id = %s RETURNING *",
             tuple(params),
@@ -74,7 +71,6 @@ def update_record(table: str, record_id: int, values: dict):
 
 def create_movement(values: dict):
     with connect() as conn:
-        # Validate references explicitly for a clear client error; FK constraints remain the final guard.
         vehicle = conn.execute("SELECT id FROM vehicles WHERE id = %s", (values["vehicle_id"],)).fetchone()
         driver = conn.execute("SELECT id FROM drivers WHERE id = %s", (values["driver_id"],)).fetchone()
         if vehicle is None or driver is None:
@@ -86,6 +82,47 @@ def create_movement(values: dict):
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
             (number, values["vehicle_id"], values["driver_id"], values["date"],
              values["start_km"], values.get("end_km"), values.get("route"), values.get("purpose")),
+        ).fetchone()
+        _bump_version(conn)
+        return row, None
+
+
+def update_movement(record_id: int, values: dict):
+    """Lock, validate and update a movement atomically to prevent lost invariant checks."""
+    fields = [key for key in values if key in MOVEMENT_FIELDS]
+    with connect() as conn:
+        existing = conn.execute(
+            "SELECT * FROM movements WHERE id = %s FOR UPDATE", (record_id,)
+        ).fetchone()
+        if existing is None:
+            return None, "not_found"
+        if not fields:
+            return existing, None
+
+        merged = dict(existing)
+        merged.update(values)
+        if merged["end_km"] is not None and merged["end_km"] < merged["start_km"]:
+            return None, "invalid_kilometers"
+
+        if "vehicle_id" in fields:
+            vehicle = conn.execute(
+                "SELECT id FROM vehicles WHERE id = %s", (merged["vehicle_id"],)
+            ).fetchone()
+            if vehicle is None:
+                return None, "vehicle_not_found"
+        if "driver_id" in fields:
+            driver = conn.execute(
+                "SELECT id FROM drivers WHERE id = %s", (merged["driver_id"],)
+            ).fetchone()
+            if driver is None:
+                return None, "driver_not_found"
+
+        assignments = [f"{key} = %s" for key in fields]
+        assignments.append("updated_at = CURRENT_TIMESTAMP")
+        params = [values[key] for key in fields] + [record_id]
+        row = conn.execute(
+            f"UPDATE movements SET {', '.join(assignments)} WHERE id = %s RETURNING *",
+            tuple(params),
         ).fetchone()
         _bump_version(conn)
         return row, None

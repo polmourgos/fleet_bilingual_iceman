@@ -8,10 +8,12 @@ MOVEMENT_FIELDS = {"vehicle_id", "driver_id", "date", "start_km", "end_km", "rou
 
 
 def _bump_version(conn):
-    conn.execute(
+    result = conn.execute(
         "UPDATE app_metadata SET value = value + 1 WHERE key = %s",
         ("data_version",),
     )
+    if result.rowcount != 1:
+        raise RuntimeError("data_version metadata is missing; initialize the server database first")
 
 
 def list_records(table: str, limit: int = 200):

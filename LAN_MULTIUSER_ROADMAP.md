@@ -1,0 +1,27 @@
+# LAN multi-user implementation plan
+
+## Agreed operating model
+- One Windows PC is the always-on LAN server and may also run a desktop client.
+- Two desktop users connect over the local network.
+- The existing Tkinter interface and local PDF/printing workflow are retained.
+- Clients automatically poll for changes; target interval is 3–5 seconds.
+- The original `polmourgos/fleet_manager` repository is out of scope and must remain untouched.
+
+## Existing application facts
+The current bilingual repository uses SQLite through `database.py` and `DB_PATH = "fleet.db"`. The domain schema currently includes vehicles, drivers, movements, fuel, tank, pump, purposes and system_settings. The GUI is a Tkinter application with tab modules. The current requirements do not include FastAPI or PostgreSQL. Therefore this branch introduces a separate API service rather than replacing the desktop database code in-place.
+
+## Phases
+1. **Server foundation (this commit):** isolated FastAPI service, PostgreSQL connection configuration, user table bootstrap, Argon2 password hashing, JWT login, authenticated data-version polling, basic security tests.
+2. **Domain schema:** PostgreSQL migrations for all existing tables, preserving IDs, constraints, relationships and indexes. Add a transactional movement-number allocator that is safe under concurrent requests.
+3. **API and service layer:** implement CRUD/report endpoints and validation for every existing operation. Increment data_version in the same transaction as each successful mutation.
+4. **SQLite import utility:** read-only source access, explicit mapping, preserve IDs and movement numbers, compare table counts and deterministic row digests; never upload the user's live database.
+5. **Desktop API adapter:** retain the current GUI; replace database calls behind a repository/service boundary incrementally. Preserve local PDF generation and printer selection.
+6. **Automatic refresh:** poll version every 3–5 seconds; refresh affected lists only when version changes, without overwriting active form fields or unsaved edits.
+7. **Verification and deployment:** concurrency/integration tests, backup/restore drills, Windows startup service, reserved LAN address, firewall scope, logs and documented rollback.
+
+## Important constraints
+- Do not use SQLite over a network share.
+- Do not run real records until domain migration, import validation, permissions and backups are complete.
+- Do not commit `.env`, passwords, tokens, database dumps or personal records.
+- The current `fleet.db` tracked in the upstream repository needs a separate privacy review. This branch does not delete or rewrite it; removing it from a later commit would not erase earlier Git history.
+- The existing GUI is not yet connected to this API.

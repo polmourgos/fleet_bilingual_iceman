@@ -32,6 +32,7 @@ from utils import (
     format_currency, format_distance, format_fuel, hash_password,
     export_to_csv, backup_file, DataValidator, log_user_action
 )
+from i18n import tr, get_language, set_language
 from config import (
     THEMES, BUTTON_STYLES, FONT_BIG, FONT_NORMAL, FONT_SMALL,
     FONT_TITLE, FONT_SUBTITLE, IMAGES_DIR, TANK_MIN_LEVEL,
@@ -64,6 +65,10 @@ class FleetManagerImproved(ValidationMixin):
         # Load saved theme preference
         from config import load_user_setting
         self.current_theme = load_user_setting("theme", "light")
+        try:
+            self.language = get_language()
+        except Exception:
+            self.language = "el"
         self.db = None
         self.tooltip_manager = TooltipManager()
         
@@ -87,7 +92,7 @@ class FleetManagerImproved(ValidationMixin):
     
     def _setup_window(self):
         """Setup main window properties with adaptive sizing"""
-        self.root.title("🚗 Διαχείριση Στόλου - Fleet Management System v2.0")
+        self.root.title(tr("app_title", self.language))
         
         # Get screen dimensions
         screen_width = self.root.winfo_screenwidth()
@@ -240,7 +245,7 @@ class FleetManagerImproved(ValidationMixin):
             self.db = DatabaseManager()
             logging.info("Database initialized successfully")
         except Exception as e:
-            messagebox.showerror("❌ Σφάλμα Βάσης Δεδομένων", 
+            messagebox.showerror(tr("db_error_title", self.language), 
                                f"Αδυναμία σύνδεσης με τη βάση δεδομένων:\n{str(e)}")
             self.root.destroy()
             raise
@@ -260,7 +265,7 @@ class FleetManagerImproved(ValidationMixin):
             
             # Create authentication window
             auth_window = tk.Toplevel(self.root)
-            auth_window.title("Κωδικός Πρόσβασης")
+            auth_window.title(tr("auth_title", self.language))
             auth_window.geometry("350x180")
             auth_window.resizable(False, False)
             auth_window.configure(bg='#f0f0f0')
@@ -281,7 +286,7 @@ class FleetManagerImproved(ValidationMixin):
             result = {'password': None, 'cancelled': False}
             
             # Create UI elements
-            tk.Label(auth_window, text="🔐 Εισάγετε κωδικό πρόσβασης:", 
+            tk.Label(auth_window, text=tr("auth_prompt", self.language), 
                     font=("Segoe UI", 12), bg='#f0f0f0').pack(pady=15)
             
             tk.Label(auth_window, text=f"(Απομένουν {remaining} προσπάθειες)", 
@@ -334,7 +339,7 @@ class FleetManagerImproved(ValidationMixin):
             if attempt < max_attempts - 1:  # Not the last attempt
                 # Show error message
                 error_window = tk.Toplevel(self.root)
-                error_window.title("Λάθος Κωδικός")
+                error_window.title(tr("auth_wrong_title", self.language))
                 error_window.geometry("300x120")
                 error_window.resizable(False, False)
                 error_window.configure(bg='#f0f0f0')
@@ -350,7 +355,7 @@ class FleetManagerImproved(ValidationMixin):
                 error_window.attributes('-topmost', True)
                 error_window.focus_force()
                 
-                tk.Label(error_window, text="❌ Λάθος κωδικός!", 
+                tk.Label(error_window, text=tr("auth_wrong", self.language), 
                         font=("Segoe UI", 12), bg='#f0f0f0', fg='red').pack(pady=15)
                 tk.Label(error_window, text=f"Απομένουν {remaining - 1} προσπάθειες", 
                         font=("Segoe UI", 10), bg='#f0f0f0').pack(pady=5)
@@ -365,7 +370,7 @@ class FleetManagerImproved(ValidationMixin):
         
         # Final error - max attempts exceeded
         final_error = tk.Toplevel(self.root)
-        final_error.title("Πρόσβαση Απορρίφθηκε")
+        final_error.title(tr("auth_denied_title", self.language))
         final_error.geometry("350x120")
         final_error.resizable(False, False)
         final_error.configure(bg='#f0f0f0')
@@ -381,9 +386,9 @@ class FleetManagerImproved(ValidationMixin):
         final_error.attributes('-topmost', True)
         final_error.focus_force()
         
-        tk.Label(final_error, text="❌ Πρόσβαση Απορρίφθηκε!", 
+        tk.Label(final_error, text=tr("auth_denied", self.language), 
                 font=("Segoe UI", 12), bg='#f0f0f0', fg='red').pack(pady=15)
-        tk.Label(final_error, text="Υπερβήκατε τον μέγιστο αριθμό προσπαθειών", 
+        tk.Label(final_error, text=tr("auth_max_attempts", self.language), 
                 font=("Segoe UI", 10), bg='#f0f0f0').pack(pady=5)
         
         def close_final():
@@ -410,140 +415,188 @@ class FleetManagerImproved(ValidationMixin):
         self._create_tab_control()
         
         # Create status bar with tank indicator
-        self.status_bar = StatusBar(self.main_container, bg=THEMES[self.current_theme]["bg"])
+        self.status_bar = StatusBar(self.main_container, theme=self.current_theme)
         self.status_bar.pack(side="bottom", fill="x")
         
         # Add tank indicator to status bar
-        self.tank_indicator = tk.Label(self.status_bar, text="⛽ Φόρτωση...", 
+        self.tank_indicator = tk.Label(self.status_bar, text=tr("status_loading", self.language), 
                                       font=FONT_NORMAL, bg=THEMES[self.current_theme]["bg"],
                                       fg=THEMES[self.current_theme]["fg"])
         self.tank_indicator.pack(side="right", padx=10)
         
-        self.status_bar.set_status("Εφαρμογή φορτώθηκε επιτυχώς")
+        self.status_bar.set_status(tr("status_loaded", self.language))
     
     def _create_menu_bar(self):
         """Create application menu bar"""
-        menubar = tk.Menu(self.root, bg=THEMES[self.current_theme]["bg"], 
+        menubar = tk.Menu(self.root, bg=THEMES[self.current_theme]["bg"],
                          fg=THEMES[self.current_theme]["fg"])
         self.root.config(menu=menubar)
-        
+
         # File menu
-        file_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"], 
+        file_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"],
                            fg=THEMES[self.current_theme]["fg"])
-        menubar.add_cascade(label="📁 Αρχείο", menu=file_menu)
-        file_menu.add_command(label="💾 Backup Βάσης", command=self._backup_database)
+        menubar.add_cascade(label=tr("menu_file", self.language), menu=file_menu)
+        file_menu.add_command(label=tr("menu_backup", self.language), command=self._backup_database)
         file_menu.add_separator()
-        file_menu.add_command(label="🚪 Έξοδος", command=self._on_close)
-        
+        file_menu.add_command(label=tr("menu_exit", self.language), command=self._on_close)
+
         # View menu
-        view_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"], 
+        view_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"],
                            fg=THEMES[self.current_theme]["fg"])
-        menubar.add_cascade(label="🎨 Εμφάνιση", menu=view_menu)
-        
-        # Theme submenu
-        theme_menu = tk.Menu(view_menu, tearoff=0, bg=THEMES[self.current_theme]["bg"], 
+        menubar.add_cascade(label=tr("menu_view", self.language), menu=view_menu)
+
+        theme_menu = tk.Menu(view_menu, tearoff=0, bg=THEMES[self.current_theme]["bg"],
                             fg=THEMES[self.current_theme]["fg"])
-        view_menu.add_cascade(label="🎨 Θέματα", menu=theme_menu)
-        
-        # Add theme options
-        theme_menu.add_command(label="☀️ Φωτεινό", command=lambda: self._change_theme("light"))
-        theme_menu.add_command(label="🌙 Σκοτεινό", command=lambda: self._change_theme("dark"))
-        theme_menu.add_command(label="💙 Μπλε", command=lambda: self._change_theme("blue"))
-        theme_menu.add_command(label="💚 Πράσινο", command=lambda: self._change_theme("green"))
-        theme_menu.add_command(label="💜 Μωβ", command=lambda: self._change_theme("purple"))
-        
+        view_menu.add_cascade(label=tr("menu_themes", self.language), menu=theme_menu)
+        theme_menu.add_command(label=tr("theme_light", self.language), command=lambda: self._change_theme("light"))
+        theme_menu.add_command(label=tr("theme_dark", self.language), command=lambda: self._change_theme("dark"))
+        theme_menu.add_command(label=tr("theme_blue", self.language), command=lambda: self._change_theme("blue"))
+        theme_menu.add_command(label=tr("theme_green", self.language), command=lambda: self._change_theme("green"))
+        theme_menu.add_command(label=tr("theme_purple", self.language), command=lambda: self._change_theme("purple"))
+
         view_menu.add_separator()
-        view_menu.add_command(label="🔄 Ανανέωση Δεδομένων", command=self._refresh_all_data)
-        
-        # Tools menu
-        tools_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"], 
+        view_menu.add_command(label=tr("menu_refresh", self.language), command=self._refresh_all_data)
+
+        # Language menu (saves preference; restart recommended for full UI)
+        lang_menu = tk.Menu(view_menu, tearoff=0, bg=THEMES[self.current_theme]["bg"],
                             fg=THEMES[self.current_theme]["fg"])
-        menubar.add_cascade(label="🔧 Εργαλεία", menu=tools_menu)
-        
-        # Theme tools submenu
-        theme_tools_menu = tk.Menu(tools_menu, tearoff=0, bg=THEMES[self.current_theme]["bg"], 
-                                  fg=THEMES[self.current_theme]["fg"])
-        tools_menu.add_cascade(label="🎨 Εναλλαγή Θέματος", menu=theme_tools_menu)
-        
-        # Quick theme switching
-        theme_tools_menu.add_command(label="🔄 Επόμενο Θέμα (Ctrl+T)", command=self._toggle_theme)
-        theme_tools_menu.add_separator()
-        theme_tools_menu.add_command(label="☀️ Φωτεινό", command=lambda: self._change_theme("light"))
-        theme_tools_menu.add_command(label="🌙 Σκοτεινό", command=lambda: self._change_theme("dark"))
-        theme_tools_menu.add_command(label="💙 Μπλε", command=lambda: self._change_theme("blue"))
-        theme_tools_menu.add_command(label="💚 Πράσινο", command=lambda: self._change_theme("green"))
-        theme_tools_menu.add_command(label="💜 Μωβ", command=lambda: self._change_theme("purple"))
-        
+        view_menu.add_cascade(label=tr("menu_language", self.language), menu=lang_menu)
+        lang_menu.add_command(label=tr("language_greek", self.language), command=lambda: self._change_language("el"))
+        lang_menu.add_command(label=tr("language_english", self.language), command=lambda: self._change_language("en"))
+
+        # Tools menu
+        tools_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"],
+                            fg=THEMES[self.current_theme]["fg"])
+        menubar.add_cascade(label=tr("menu_tools", self.language), menu=tools_menu)
+        tools_menu.add_command(label=tr("menu_next_theme", self.language), command=self._toggle_theme)
         tools_menu.add_separator()
-        tools_menu.add_command(label="🔄 Ανανέωση Δεδομένων (F5)", command=self._refresh_all_data)
-        tools_menu.add_command(label="💾 Backup Βάσης (Ctrl+S)", command=self._backup_database)
-        tools_menu.add_separator()
-        tools_menu.add_command(label="📊 Στατιστικά Συστήματος", command=self._show_system_stats)
-        tools_menu.add_command(label="🧹 Καθαρισμός Παλιών Δεδομένων", command=self._cleanup_old_data)
-        
+        tools_menu.add_command(label=tr("menu_system_stats", self.language), command=self._show_system_stats)
+        tools_menu.add_command(label=tr("menu_cleanup", self.language), command=self._cleanup_old_data)
+
         # Help menu
-        help_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"], 
+        help_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"],
                            fg=THEMES[self.current_theme]["fg"])
-        menubar.add_cascade(label="❓ Βοήθεια", menu=help_menu)
-        help_menu.add_command(label="📖 Οδηγίες Χρήσης", command=self._show_help)
-        help_menu.add_command(label="ℹ️ Σχετικά", command=self._show_about)
-    
+        menubar.add_cascade(label=tr("menu_help", self.language), menu=help_menu)
+        help_menu.add_command(label=tr("menu_user_guide", self.language), command=self._show_help)
+        help_menu.add_command(label=tr("menu_about", self.language), command=self._show_about)
+
     def _toggle_theme(self):
         """Toggle between themes in sequence"""
         themes_sequence = ["light", "dark", "blue", "green", "purple"]
         current_index = themes_sequence.index(self.current_theme)
         next_index = (current_index + 1) % len(themes_sequence)
         self._change_theme(themes_sequence[next_index])
+
+    def _change_language(self, language):
+        """Save language preference (restart required for full effect)."""
+        try:
+            if not set_language(language):
+                messagebox.showerror(tr("error_title", self.language), "Could not save language setting.")
+                return
+            self.language = language
+            self._create_menu_bar()
+            messagebox.showinfo(
+                tr("menu_language", self.language),
+                "Language saved. Restart the app to apply everywhere.\nΗ γλώσσα αποθηκεύτηκε. Κάντε επανεκκίνηση για πλήρη εφαρμογή."
+            )
+        except Exception as e:
+            logging.error(f"Error changing language: {e}")
+            messagebox.showerror(tr("error_title", self.language), str(e))
     
+    def _apply_modern_theme(self):
+        """Apply consistent modern ttk styling"""
+        theme = THEMES[self.current_theme]
+        style = ttk.Style()
+        try:
+            style.theme_use('clam')
+        except Exception:
+            pass
+
+        bg = theme["bg"]
+        surface = theme["frame_bg"]
+        surface_alt = theme.get("surface_alt", bg)
+        fg = theme["fg"]
+        muted = theme.get("text_muted", fg)
+        accent = theme.get("accent", theme["select_bg"])
+        border = theme.get("border", "#DCE3EA")
+        sel_bg = theme["select_bg"]
+        sel_fg = theme["select_fg"]
+
+        self.root.configure(bg=bg)
+        self.main_container.configure(bg=bg)
+
+        style.configure("App.TNotebook", background=bg, borderwidth=0, tabmargins=[8, 8, 8, 0])
+        style.configure("App.TNotebook.Tab", padding=[18, 10], font=FONT_NORMAL,
+                        background=surface_alt, foreground=muted, borderwidth=0)
+        style.map("App.TNotebook.Tab",
+                  background=[("selected", surface), ("active", theme.get("button_hover", surface_alt))],
+                  foreground=[("selected", accent), ("active", fg)],
+                  padding=[("selected", [18, 12])])
+
+        style.configure("TFrame", background=bg)
+        style.configure("Card.TFrame", background=surface)
+        style.configure("TLabel", background=bg, foreground=fg, font=FONT_NORMAL)
+        style.configure("Card.TLabel", background=surface, foreground=fg, font=FONT_NORMAL)
+        style.configure("Muted.TLabel", background=bg, foreground=muted, font=FONT_SMALL)
+
+        style.configure("TEntry", fieldbackground=theme["entry_bg"], foreground=fg, padding=6)
+        style.configure("TCombobox", fieldbackground=theme["entry_bg"], foreground=fg, padding=6)
+
+        style.configure("Treeview",
+                        background=theme["tree_bg"],
+                        fieldbackground=theme["tree_bg"],
+                        foreground=fg,
+                        rowheight=28,
+                        bordercolor=border,
+                        lightcolor=border,
+                        darkcolor=border,
+                        borderwidth=0,
+                        font=FONT_NORMAL)
+        style.map("Treeview",
+                  background=[("selected", sel_bg)],
+                  foreground=[("selected", sel_fg)])
+        style.configure("Treeview.Heading",
+                        background=surface_alt,
+                        foreground=fg,
+                        font=FONT_SUBTITLE,
+                        relief="flat",
+                        padding=(8, 8))
+        style.map("Treeview.Heading",
+                  background=[("active", border)],
+                  foreground=[("active", fg)])
+
+        style.configure("Vertical.TScrollbar", background=surface_alt, troughcolor=bg, bordercolor=bg, arrowcolor=muted)
+        style.configure("Horizontal.TScrollbar", background=surface_alt, troughcolor=bg, bordercolor=bg, arrowcolor=muted)
+        style.configure("TProgressbar", troughcolor=surface_alt, background=accent, bordercolor=border, lightcolor=accent, darkcolor=accent)
+
     def _create_tab_control(self):
-        """Create main tab control with beautiful colors"""
-        # Configure ttk styles
+        """Create main tab control"""
         style = ttk.Style()
         style.theme_use('clam')
-        
-        # Configure tab styling with soft colors
-        style.configure('TNotebook', 
-                       background=THEMES[self.current_theme]["bg"],
-                       borderwidth=0)
-        
-        style.configure('TNotebook.Tab', 
-                       padding=[20, 12], 
-                       font=FONT_NORMAL,
-                       background='#F5F5F5',  # Ουδέτερο γκρι για ανενεργές καρτέλες
-                       foreground='#2C3E50',   # Σκούρο γκρι κείμενο
-                       borderwidth=1)
-        
-        style.configure('TNotebook.Tab', 
-                       focuscolor='none')
-        
-        style.map('TNotebook.Tab',
-                 background=[('selected', '#34495E'),     # Σκούρο γκρι-μπλε για ενεργή καρτέλα
-                            ('active', '#BDC3C7')],       # Ανοιχτό γκρι για hover
-                 foreground=[('selected', 'white'),       # Λευκό κείμενο για ενεργή καρτέλα
-                            ('active', '#2C3E50')])
-        
-        self.tab_control = ttk.Notebook(self.main_container, style='TNotebook')
-        
-        # Create tabs with more distinct soft colors
-        self.tab_movements = tk.Frame(self.tab_control, bg='#E8F5E8')    # Απαλό πράσινο φύλλου
-        self.tab_vehicles = tk.Frame(self.tab_control, bg='#FFF4E6')     # Απαλό πορτοκαλί/κρεμ
-        self.tab_drivers = tk.Frame(self.tab_control, bg='#E6F3FF')      # Απαλό γαλάζιο ουρανού
-        self.tab_driver_analytics = tk.Frame(self.tab_control, bg='#F0F8F0')  # Απαλό πράσινο μέντας
-        self.tab_fuel = tk.Frame(self.tab_control, bg='#F0E6FF')         # Απαλό λεβάντα/μωβ
-        self.tab_purposes = tk.Frame(self.tab_control, bg='#F5F5DC')     # Απαλό μπεζ
-        self.tab_reports = tk.Frame(self.tab_control, bg='#FFE6F0')      # Απαλό ρόζ
-        
-        # Add tabs with improved icons and labels
-        self.tab_control.add(self.tab_movements, text="🚗 Κινήσεις Οχημάτων")
-        self.tab_control.add(self.tab_vehicles, text="🚙 Διαχείριση Οχημάτων")
-        self.tab_control.add(self.tab_drivers, text="👤 Διαχείριση Οδηγών")
-        self.tab_control.add(self.tab_driver_analytics, text="📈 Αναλυτικά Οδηγών")
-        self.tab_control.add(self.tab_fuel, text="⛽ Διαχείριση Καυσίμων")
-        self.tab_control.add(self.tab_purposes, text="🎯 Διαχείριση Σκοπών")
-        self.tab_control.add(self.tab_reports, text="📊 Αναφορές & Στατιστικά")
-        
-        self.tab_control.pack(expand=1, fill="both", padx=10, pady=5)
-        
+        self._apply_modern_theme()
+
+        self.tab_control = ttk.Notebook(self.main_container, style='App.TNotebook')
+
+        tab_bg = THEMES[self.current_theme]["bg"]
+        self.tab_movements = tk.Frame(self.tab_control, bg=tab_bg)
+        self.tab_vehicles = tk.Frame(self.tab_control, bg=tab_bg)
+        self.tab_drivers = tk.Frame(self.tab_control, bg=tab_bg)
+        self.tab_driver_analytics = tk.Frame(self.tab_control, bg=tab_bg)
+        self.tab_fuel = tk.Frame(self.tab_control, bg=tab_bg)
+        self.tab_purposes = tk.Frame(self.tab_control, bg=tab_bg)
+        self.tab_reports = tk.Frame(self.tab_control, bg=tab_bg)
+
+        # Add tabs
+        self.tab_control.add(self.tab_movements, text=tr("tab_movements", self.language))
+        self.tab_control.add(self.tab_vehicles, text=tr("tab_vehicles", self.language))
+        self.tab_control.add(self.tab_drivers, text=tr("tab_drivers", self.language))
+        self.tab_control.add(self.tab_driver_analytics, text=tr("tab_driver_analytics", self.language))
+        self.tab_control.add(self.tab_fuel, text=tr("tab_fuel", self.language))
+        self.tab_control.add(self.tab_purposes, text=tr("tab_purposes", self.language))
+        self.tab_control.add(self.tab_reports, text=tr("tab_reports", self.language))
+
+        self.tab_control.pack(expand=1, fill="both", padx=16, pady=(8, 12))
+
         # Build individual tabs
         self._build_movements_tab()
         self._build_vehicles_tab()
@@ -552,7 +605,7 @@ class FleetManagerImproved(ValidationMixin):
         self._build_fuel_tab()
         self._build_purposes_tab()
         self._build_reports_tab()
-    
+
     def _setup_event_handlers(self):
         """Setup global event handlers"""
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -633,10 +686,10 @@ class FleetManagerImproved(ValidationMixin):
         try:
             self._refresh_all_data()
             self._update_tank_level()
-            self.status_bar.set_status("Δεδομένα φορτώθηκαν επιτυχώς")
+            self.status_bar.set_status(tr("status_data_loaded", self.language))
         except Exception as e:
             logging.error(f"Error initializing data: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη φόρτωση δεδομένων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση δεδομένων: {str(e)}")
     
     def _build_movements_tab(self):
         """Build improved movements tab"""
@@ -674,149 +727,93 @@ class FleetManagerImproved(ValidationMixin):
     def _create_movement_form(self, parent):
         """Create new movement form with improved validation"""
         form_frame = ModernFrame(parent, theme=self.current_theme)
-        form_frame.pack(fill="x", padx=20, pady=20)
-        
-        # Title
+        form_frame.pack(fill="x", padx=12, pady=(8, 6))
+
         title_label = tk.Label(
-            form_frame, 
-            text="📝 Έκδοση Νέας Κίνησης Οχήματος", 
-            font=FONT_TITLE, 
+            form_frame,
+            text=tr("movement_form_title", self.language),
+            font=FONT_TITLE,
             fg=THEMES[self.current_theme]["accent"],
             bg=THEMES[self.current_theme]["frame_bg"]
         )
-        title_label.pack(pady=(15, 20))
-        
-        # Form container with grid layout
-        form_container = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
-        form_container.pack(fill="x", padx=20, pady=10)
-        
-        # Configure grid weights for responsive design
-        for i in range(3):
-            form_container.grid_columnconfigure(i, weight=1)
-        
-        # Date field
-        tk.Label(form_container, text="📅 Ημερομηνία:", font=FONT_NORMAL,
-                bg=THEMES[self.current_theme]["frame_bg"], 
-                fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=0, sticky="w", padx=5, pady=8)
-        
-        self.mov_date_var = tk.StringVar(value=datetime.now().strftime("%Y-%m-%d"))
-        self.mov_date_entry = tk.Entry(
-            form_container, 
-            textvariable=self.mov_date_var, 
-            font=FONT_NORMAL,
-            relief="flat", 
-            borderwidth=1, 
-            highlightthickness=1,
-            highlightbackground=THEMES[self.current_theme]["border"],
-            highlightcolor=THEMES[self.current_theme]["accent"]
-        )
-        self.mov_date_entry.grid(row=0, column=1, sticky="ew", padx=5, pady=8)
-        
-        # Add tooltip
-        self.tooltip_manager.add_tooltip(self.mov_date_entry, "Μορφή: YYYY-MM-DD")
-        
-        # Driver field with improved search
-        tk.Label(form_container, text="👤 Οδηγός:", font=FONT_NORMAL,
-                bg=THEMES[self.current_theme]["frame_bg"], 
-                fg=THEMES[self.current_theme]["fg"]).grid(row=1, column=0, sticky="w", padx=5, pady=8)
-        
-        self.mov_driver_combo = SearchableCombobox(
-            form_container, 
-            font=FONT_NORMAL, 
-            placeholder="Αναζήτηση οδηγού..."
-        )
-        self.mov_driver_combo.grid(row=1, column=1, sticky="ew", padx=5, pady=8)
-        
-        # Vehicle field with improved search
-        tk.Label(form_container, text="🚗 Όχημα:", font=FONT_NORMAL,
-                bg=THEMES[self.current_theme]["frame_bg"], 
-                fg=THEMES[self.current_theme]["fg"]).grid(row=2, column=0, sticky="w", padx=5, pady=8)
-        
-        self.mov_vehicle_combo = SearchableCombobox(
-            form_container, 
-            font=FONT_NORMAL,
-            placeholder="Αναζήτηση οχήματος..."
-        )
-        self.mov_vehicle_combo.grid(row=2, column=1, sticky="ew", padx=5, pady=8)
-        
-        # Start km field with validation
-        tk.Label(form_container, text="🛣️ Χλμ Αναχώρησης:", font=FONT_NORMAL,
-                bg=THEMES[self.current_theme]["frame_bg"], 
-                fg=THEMES[self.current_theme]["fg"]).grid(row=3, column=0, sticky="w", padx=5, pady=8)
-        
-        self.mov_start_km_var = tk.StringVar()
-        self.mov_start_km_entry = tk.Entry(
-            form_container, 
-            textvariable=self.mov_start_km_var, 
-            font=FONT_NORMAL,
-            relief="flat", 
-            borderwidth=1, 
-            highlightthickness=1,
-            highlightbackground=THEMES[self.current_theme]["border"],
-            highlightcolor=THEMES[self.current_theme]["accent"]
-        )
-        self.mov_start_km_entry.grid(row=3, column=1, sticky="ew", padx=5, pady=8)
-        
-        # Route field
-        tk.Label(form_container, text="🗺️ Διαδρομή:", font=FONT_NORMAL,
-                bg=THEMES[self.current_theme]["frame_bg"], 
-                fg=THEMES[self.current_theme]["fg"]).grid(row=4, column=0, sticky="w", padx=5, pady=8)
-        
-        self.mov_route_entry = tk.Entry(
-            form_container, 
-            font=FONT_NORMAL,
-            relief="flat", 
-            borderwidth=1, 
-            highlightthickness=1,
-            highlightbackground=THEMES[self.current_theme]["border"],
-            highlightcolor=THEMES[self.current_theme]["accent"]
-        )
-        self.mov_route_entry.grid(row=4, column=1, sticky="ew", padx=5, pady=8)
+        title_label.pack(pady=(4, 8))
 
-        # Purpose field
-        tk.Label(form_container, text="🎯 Σκοπός:", font=FONT_NORMAL,
-                 bg=THEMES[self.current_theme]["frame_bg"],
-                 fg=THEMES[self.current_theme]["fg"]).grid(row=5, column=0, sticky="w", padx=5, pady=8)
-        # Get purposes from database
+        form_container = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
+        form_container.pack(fill="x", padx=10, pady=(0, 4))
+        for i in (1, 3):
+            form_container.grid_columnconfigure(i, weight=1)
+
+        padx_l = (4, 4)
+        padx_r = (4, 14)
+        pady_f = 3
+
+        def mk_entry(row, col, sticky_padx):
+            e = tk.Entry(
+                form_container, font=FONT_NORMAL, relief="flat", borderwidth=1, highlightthickness=1,
+                highlightbackground=THEMES[self.current_theme]["border"],
+                highlightcolor=THEMES[self.current_theme]["accent"],
+                bg=THEMES[self.current_theme]["entry_bg"], fg=THEMES[self.current_theme]["fg"],
+                insertbackground=THEMES[self.current_theme]["fg"])
+            e.grid(row=row, column=col, sticky="ew", padx=sticky_padx, pady=pady_f, ipady=2)
+            return e
+
+        def mk_label(text, row, col, padx=padx_l):
+            tk.Label(form_container, text=text, font=FONT_NORMAL,
+                     bg=THEMES[self.current_theme]["frame_bg"],
+                     fg=THEMES[self.current_theme]["fg"]).grid(row=row, column=col, sticky="w", padx=padx, pady=pady_f)
+
+        # Row 0: Date | Driver
+        mk_label(tr("field_date", self.language), 0, 0)
+        self.mov_date_var = tk.StringVar(value=datetime.now().strftime("%Y-%m-%d"))
+        self.mov_date_entry = mk_entry(0, 1, padx_r)
+        self.mov_date_entry.configure(textvariable=self.mov_date_var)
+        self.tooltip_manager.add_tooltip(self.mov_date_entry, "YYYY-MM-DD")
+
+        mk_label(tr("field_driver", self.language), 0, 2)
+        self.mov_driver_combo = SearchableCombobox(form_container, font=FONT_NORMAL,
+                                                   placeholder=tr("search_driver", self.language),
+                                                   theme=self.current_theme)
+        self.mov_driver_combo.grid(row=0, column=3, sticky="ew", padx=padx_l, pady=pady_f)
+
+        # Row 1: Vehicle | Start KM
+        mk_label(tr("field_vehicle", self.language), 1, 0)
+        self.mov_vehicle_combo = SearchableCombobox(form_container, font=FONT_NORMAL,
+                                                    placeholder=tr("search_vehicle", self.language),
+                                                    theme=self.current_theme)
+        self.mov_vehicle_combo.grid(row=1, column=1, sticky="ew", padx=padx_r, pady=pady_f)
+
+        mk_label(tr("field_start_km", self.language), 1, 2)
+        self.mov_start_km_var = tk.StringVar()
+        self.mov_start_km_entry = mk_entry(1, 3, padx_l)
+        self.mov_start_km_entry.configure(textvariable=self.mov_start_km_var)
+
+        # Row 2: Route | Purpose
+        mk_label(tr("field_route", self.language), 2, 0)
+        self.mov_route_entry = mk_entry(2, 1, padx_r)
+
+        mk_label(tr("field_purpose", self.language), 2, 2)
         self.purpose_options = self.db.get_purpose_names(active_only=True)
-        self.mov_purpose_combobox = SearchableCombobox(
-            form_container,
-            values=self.purpose_options,
-            font=FONT_NORMAL,
-            width=30,
-            placeholder="Επιλέξτε σκοπό..."
-        )
-        self.mov_purpose_combobox.grid(row=5, column=1, sticky="ew", padx=5, pady=8)
-        
-        # Submit button
+        self.mov_purpose_combobox = SearchableCombobox(form_container, values=self.purpose_options, font=FONT_NORMAL,
+                                                       width=30, placeholder=tr("select_purpose", self.language),
+                                                       theme=self.current_theme)
+        self.mov_purpose_combobox.grid(row=2, column=3, sticky="ew", padx=padx_l, pady=pady_f)
+
+        # Actions
         button_frame = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
-        button_frame.pack(pady=20)
-        
-        # Movement submission button
-        submit_btn = ModernButton(
-            button_frame, 
-            text="✅ Έκδοση Κίνησης", 
-            style="success",
-            command=self._add_movement
-        )
-        submit_btn.pack(side="left", padx=5)
-        
-        # Browse movements button
-        browse_btn = ModernButton(
-            button_frame, 
-            text="📁 Περιήγηση Κινήσεων", 
-            style="info",
-            command=self._browse_movement_documents
-        )
-        browse_btn.pack(side="left", padx=5)
-        
-        # Add tooltips
-        self.tooltip_manager.add_tooltip(submit_btn, "Δημιουργεί νέα κίνηση και εκτυπώσιμο έγγραφο")
-        self.tooltip_manager.add_tooltip(browse_btn, "Περιήγηση στις αποθηκευμένες κινήσεις ανά έτος/μήνα")
-        
+        button_frame.pack(fill="x", padx=10, pady=(6, 6))
+        submit_btn = ModernButton(button_frame, text=tr("movement_submit", self.language), style="success",
+                                  command=self._add_movement)
+        submit_btn.pack(side="left", padx=(0, 8))
+        browse_btn = ModernButton(button_frame, text=tr("movement_browse", self.language), style="secondary",
+                                  command=self._browse_movement_documents)
+        browse_btn.pack(side="left")
+
+        self.tooltip_manager.add_tooltip(submit_btn, tr("movement_submit_tip", self.language))
+        self.tooltip_manager.add_tooltip(browse_btn, tr("movement_browse_tip", self.language))
+
         # Bind vehicle selection to auto-fill
-        self.mov_vehicle_combo.var.trace("w", self._auto_fill_last_km)
-    
+        self.mov_vehicle_combo.var.trace_add("write", self._auto_fill_last_km)
+
     def _create_active_movements_section(self, parent):
         """Create active movements section"""
         active_frame = ModernFrame(parent, theme=self.current_theme)
@@ -825,7 +822,7 @@ class FleetManagerImproved(ValidationMixin):
         # Title
         title_label = tk.Label(
             active_frame, 
-            text="🚨 Ενεργές Κινήσεις (Δεν έχουν επιστρέψει)", 
+            text=tr("active_movements", self.language), 
             font=FONT_SUBTITLE, 
             fg=THEMES[self.current_theme]["warning"],
             bg=THEMES[self.current_theme]["frame_bg"]
@@ -836,7 +833,7 @@ class FleetManagerImproved(ValidationMixin):
         search_frame = tk.Frame(active_frame, bg=THEMES[self.current_theme]["frame_bg"])
         search_frame.pack(fill="x", padx=15, pady=5)
         
-        tk.Label(search_frame, text="🔍 Αναζήτηση:", font=FONT_NORMAL,
+        tk.Label(search_frame, text=tr("search_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -852,7 +849,7 @@ class FleetManagerImproved(ValidationMixin):
             highlightcolor=THEMES[self.current_theme]["accent"]
         )
         self.active_search_entry.pack(side="left", padx=10, fill="x", expand=True)
-        self.active_search_var.trace("w", lambda *args: self._load_movements())
+        self.active_search_var.trace_add("write", lambda *args: self._load_movements())
         
         # Tree for active movements
         tree_frame = tk.Frame(active_frame, bg=THEMES[self.current_theme]["frame_bg"])
@@ -868,9 +865,9 @@ class FleetManagerImproved(ValidationMixin):
         # Configure columns
         columns_config = [
             ("movement_num", "🔢 Αρ. Κίνησης", 100),
-            ("date", "📅 Ημερομηνία", 120),
-            ("driver", "👤 Οδηγός", 150),
-            ("vehicle", "🚗 Όχημα", 120),
+            ("date", tr("history_date", self.language), 120),
+            ("driver", tr("history_driver", self.language), 150),
+            ("vehicle", tr("history_vehicle", self.language), 120),
             ("start_km", "🛣️ Χλμ Αναχ.", 100),
             ("route", "🗺️ Διαδρομή", 200),
             ("purpose", "🎯 Σκοπός", 150)
@@ -900,7 +897,7 @@ class FleetManagerImproved(ValidationMixin):
         # Title
         title_label = tk.Label(
             completed_frame, 
-            text="✅ Ολοκληρωμένες Κινήσεις (Σήμερα)", 
+            text=tr("completed_movements", self.language), 
             font=FONT_SUBTITLE, 
             fg=THEMES[self.current_theme]["success"],
             bg=THEMES[self.current_theme]["frame_bg"]
@@ -911,7 +908,7 @@ class FleetManagerImproved(ValidationMixin):
         search_frame = tk.Frame(completed_frame, bg=THEMES[self.current_theme]["frame_bg"])
         search_frame.pack(fill="x", padx=15, pady=5)
         
-        tk.Label(search_frame, text="🔍 Αναζήτηση:", font=FONT_NORMAL,
+        tk.Label(search_frame, text=tr("search_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -927,7 +924,7 @@ class FleetManagerImproved(ValidationMixin):
             highlightcolor=THEMES[self.current_theme]["accent"]
         )
         self.completed_search_entry.pack(side="left", padx=10, fill="x", expand=True)
-        self.completed_search_var.trace("w", lambda *args: self._load_movements())
+        self.completed_search_var.trace_add("write", lambda *args: self._load_movements())
         
         # Tree for completed movements
         tree_frame = tk.Frame(completed_frame, bg=THEMES[self.current_theme]["frame_bg"])
@@ -935,22 +932,21 @@ class FleetManagerImproved(ValidationMixin):
         
         self.tree_completed = ttk.Treeview(
             tree_frame,
-            columns=("movement_num", "date", "driver", "vehicle", "start_km", "end_km", "total_km", "route", "purpose"),
+            columns=("movement_num", "date", "driver", "vehicle", "start_km", "end_km", "route", "total_km"),
             show="headings",
             height=6
         )
         
         # Configure columns
         columns_config = [
-            ("movement_num", "🔢 Αρ. Κίνησης", 100),
-            ("date", "📅 Ημερομηνία", 120),
-            ("driver", "👤 Οδηγός", 150),
-            ("vehicle", "🚗 Όχημα", 120),
-            ("start_km", "🛣️ Χλμ Αναχ.", 100),
-            ("end_km", "🛣️ Χλμ Επιστρ.", 100),
-            ("total_km", "📊 Σύνολο", 100),
-            ("route", "🗺️ Διαδρομή", 200),
-            ("purpose", "🎯 Σκοπός", 150)
+            ("movement_num", tr("col_movement_number", self.language), 90),
+            ("date", tr("col_date", self.language), 100),
+            ("driver", tr("col_driver", self.language), 140),
+            ("vehicle", tr("col_vehicle", self.language), 100),
+            ("start_km", "Χλμ Αναχώρησης", 115),
+            ("end_km", "Χλμ Επιστροφής", 115),
+            ("route", tr("col_route", self.language), 180),
+            ("total_km", "Συνολικά Διανυθέντα Χλμ", 170)
         ]
         
         for col, text, width in columns_config:
@@ -985,7 +981,7 @@ class FleetManagerImproved(ValidationMixin):
         form_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 5), pady=0)
         
         # Title with modern styling
-        title_label = tk.Label(form_frame, text="🚙 Προσθήκη/Επεξεργασία Οχήματος", 
+        title_label = tk.Label(form_frame, text=tr("vehicle_form_title", self.language), 
                               font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["frame_bg"])
         title_label.pack(pady=(15, 15))
@@ -998,7 +994,7 @@ class FleetManagerImproved(ValidationMixin):
         form_container.grid_columnconfigure(1, weight=1)
         
         # Plate field
-        tk.Label(form_container, text="🔢 Πινακίδα:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("field_plate", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=0, sticky="w", padx=5, pady=5)
         
@@ -1014,7 +1010,7 @@ class FleetManagerImproved(ValidationMixin):
         self.ent_plate.grid(row=0, column=1, sticky="ew", padx=5, pady=5)
         
         # Brand field
-        tk.Label(form_container, text="🏭 Μάρκα:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("field_brand", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).grid(row=1, column=0, sticky="w", padx=5, pady=5)
         
@@ -1030,7 +1026,7 @@ class FleetManagerImproved(ValidationMixin):
         self.ent_brand.grid(row=1, column=1, sticky="ew", padx=5, pady=5)
         
         # Type field
-        tk.Label(form_container, text="🚗 Τύπος:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("field_type", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).grid(row=2, column=0, sticky="w", padx=5, pady=5)
         
@@ -1046,7 +1042,7 @@ class FleetManagerImproved(ValidationMixin):
         self.ent_vtype.grid(row=2, column=1, sticky="ew", padx=5, pady=5)
 
         # Purpose field
-        tk.Label(form_container, text="🎯 Σκοπός:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("purpose_label", self.language), font=FONT_NORMAL,
                  bg=THEMES[self.current_theme]["frame_bg"],
                  fg=THEMES[self.current_theme]["fg"]).grid(row=3, column=0, sticky="w", padx=5, pady=5)
         # Get purposes from database
@@ -1056,12 +1052,12 @@ class FleetManagerImproved(ValidationMixin):
             values=self.vehicle_purpose_options,
             font=FONT_NORMAL,
             width=25,
-            placeholder="Επιλέξτε σκοπό..."
+            placeholder=tr("select_purpose", self.language)
         )
         self.ent_vpurpose.grid(row=3, column=1, sticky="ew", padx=5, pady=5)
         
         # Photo field
-        tk.Label(form_container, text="🖼️ Φωτογραφία:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("field_photo", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).grid(row=4, column=0, sticky="w", padx=5, pady=5)
 
@@ -1070,7 +1066,7 @@ class FleetManagerImproved(ValidationMixin):
         photo_container.grid(row=4, column=1, sticky="ew", padx=5, pady=5)
         
         self.photo_path_var = tk.StringVar()
-        self.photo_label = tk.Label(photo_container, text="Δεν έχει επιλεγεί φωτογραφία", 
+        self.photo_label = tk.Label(photo_container, text=tr("no_photo_selected", self.language), 
                                    fg=THEMES[self.current_theme]["text_muted"],
                                    bg=THEMES[self.current_theme]["frame_bg"], font=FONT_SMALL)
         self.photo_label.pack(side="left")
@@ -1087,13 +1083,13 @@ class FleetManagerImproved(ValidationMixin):
         btn_frame = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
         btn_frame.pack(pady=15)
         
-        ModernButton(btn_frame, text="➕ Προσθήκη", style="success", 
+        ModernButton(btn_frame, text=tr("button_add", self.language), style="success", 
                     command=self._add_vehicle).pack(side="left", padx=3)
-        ModernButton(btn_frame, text="✏️ Ενημέρωση", style="primary", 
+        ModernButton(btn_frame, text=tr("button_update", self.language), style="primary", 
                     command=self._update_vehicle).pack(side="left", padx=3)
-        ModernButton(btn_frame, text="🗑️ Διαγραφή", style="danger", 
+        ModernButton(btn_frame, text=tr("button_delete", self.language), style="danger", 
                     command=self._delete_vehicle).pack(side="left", padx=3)
-        ModernButton(btn_frame, text="🧹 Εκκαθάριση", style="warning", 
+        ModernButton(btn_frame, text=tr("button_clear", self.language), style="warning", 
                     command=self._clear_vehicle_form).pack(side="left", padx=3)
 
         # RIGHT COLUMN - Vehicles list section
@@ -1101,7 +1097,7 @@ class FleetManagerImproved(ValidationMixin):
         vehicles_frame.grid(row=0, column=1, sticky="nsew", padx=(5, 0), pady=0)
         
         # Title for vehicles list
-        vehicles_title = tk.Label(vehicles_frame, text="📋 Λίστα Οχημάτων", 
+        vehicles_title = tk.Label(vehicles_frame, text=tr("vehicle_list", self.language), 
                                  font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                                  bg=THEMES[self.current_theme]["frame_bg"])
         vehicles_title.pack(pady=(15, 10))
@@ -1109,7 +1105,7 @@ class FleetManagerImproved(ValidationMixin):
         # Search frame with modern styling
         search_frame_v = tk.Frame(vehicles_frame, bg=THEMES[self.current_theme]["frame_bg"])
         search_frame_v.pack(fill="x", pady=5, padx=15)
-        tk.Label(search_frame_v, text="🔍 Αναζήτηση:", font=FONT_NORMAL,
+        tk.Label(search_frame_v, text=tr("search_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         self.vehicles_search_var = tk.StringVar()
@@ -1118,7 +1114,7 @@ class FleetManagerImproved(ValidationMixin):
                                              highlightbackground=THEMES[self.current_theme]["border"],
                                              highlightcolor=THEMES[self.current_theme]["accent"])
         self.vehicles_search_entry.pack(side="left", padx=10, fill="x", expand=True)
-        self.vehicles_search_var.trace("w", lambda *args: self._load_vehicles())
+        self.vehicles_search_var.trace_add("write", lambda *args: self._load_vehicles())
 
         # Tree with modern styling
         tree_container = tk.Frame(vehicles_frame, bg=THEMES[self.current_theme]["frame_bg"])
@@ -1130,9 +1126,9 @@ class FleetManagerImproved(ValidationMixin):
         
         # Configure columns
         columns_config = [
-            ("plate", "🔢 Πινακίδα", 120),
-            ("brand", "🏭 Μάρκα", 150),
-            ("vtype", "🚗 Τύπος", 120),
+            ("plate", tr("col_plate", self.language), 120),
+            ("brand", tr("col_brand", self.language), 150),
+            ("vtype", tr("col_type", self.language), 120),
             ("purpose", "🎯 Σκοπός", 200)
         ]
         
@@ -1159,13 +1155,13 @@ class FleetManagerImproved(ValidationMixin):
                                            fg=THEMES[self.current_theme]["fg"],
                                            activebackground=THEMES[self.current_theme]["select_bg"],
                                            activeforeground=THEMES[self.current_theme]["select_fg"])
-        self.vehicle_context_menu.add_command(label="📋 Ιστορικό Κινήσεων", command=self._show_vehicle_history)
-        self.vehicle_context_menu.add_command(label="⛽ Ιστορικό Καυσίμων", command=self._show_vehicle_fuel_history)
+        self.vehicle_context_menu.add_command(label=tr("context_movement_history", self.language), command=self._show_vehicle_history)
+        self.vehicle_context_menu.add_command(label=tr("context_fuel_history", self.language), command=self._show_vehicle_fuel_history)
         self.vehicle_context_menu.add_separator()
-        self.vehicle_context_menu.add_command(label="📊 Στατιστικά Οχήματος", command=self._show_vehicle_statistics)
+        self.vehicle_context_menu.add_command(label=tr("context_vehicle_stats", self.language), command=self._show_vehicle_statistics)
         self.vehicle_context_menu.add_separator()
-        self.vehicle_context_menu.add_command(label="✏️ Επεξεργασία", command=self._select_vehicle_from_tree)
-        self.vehicle_context_menu.add_command(label="🖼️ Προβολή Φωτογραφίας", command=self._view_vehicle_photo_from_tree)
+        self.vehicle_context_menu.add_command(label=tr("context_edit", self.language), command=self._select_vehicle_from_tree)
+        self.vehicle_context_menu.add_command(label=tr("context_view_photo", self.language), command=self._view_vehicle_photo_from_tree)
 
         # Load initial data
         self._load_vehicles()
@@ -1190,7 +1186,7 @@ class FleetManagerImproved(ValidationMixin):
         title_frame = tk.Frame(scrollable_frame, bg=THEMES[self.current_theme]["bg"])
         title_frame.pack(fill="x", padx=10, pady=(10, 5))  # Reduced padding
         
-        title_label = tk.Label(title_frame, text="👤 Διαχείριση Οδηγών", 
+        title_label = tk.Label(title_frame, text=tr("drivers_tab_title", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack()
@@ -1209,7 +1205,7 @@ class FleetManagerImproved(ValidationMixin):
         form_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 5), pady=0)  # Reduced padding
         
         # Form title
-        form_title = tk.Label(form_frame, text="➕ Καταχώρηση Οδηγού", 
+        form_title = tk.Label(form_frame, text=tr("driver_form_title", self.language), 
                              font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                              bg=THEMES[self.current_theme]["frame_bg"])
         form_title.pack(pady=(10, 15))  # Reduced padding
@@ -1251,7 +1247,7 @@ class FleetManagerImproved(ValidationMixin):
         self.ent_surname.pack(fill="x", pady=(0, 15))
         
         # Notes field
-        tk.Label(form_container, text="📝 Σημειώσεις:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("notes_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(0, 5))
         
@@ -1270,13 +1266,13 @@ class FleetManagerImproved(ValidationMixin):
         btn_frame = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
         btn_frame.pack(pady=10)  # Reduced padding
         
-        ModernButton(btn_frame, text="➕ Προσθήκη", style="success", 
+        ModernButton(btn_frame, text=tr("button_add", self.language), style="success", 
                     command=self._add_driver).pack(pady=2)
-        ModernButton(btn_frame, text="✏️ Ενημέρωση", style="primary", 
+        ModernButton(btn_frame, text=tr("button_update", self.language), style="primary", 
                     command=self._update_driver).pack(pady=2)
-        ModernButton(btn_frame, text="🗑️ Διαγραφή", style="danger", 
+        ModernButton(btn_frame, text=tr("button_delete", self.language), style="danger", 
                     command=self._delete_driver).pack(pady=2)
-        ModernButton(btn_frame, text="🧹 Εκκαθάριση", style="warning", 
+        ModernButton(btn_frame, text=tr("button_clear", self.language), style="warning", 
                     command=self._clear_driver_form).pack(pady=2)
 
         # Right column - Drivers list
@@ -1284,7 +1280,7 @@ class FleetManagerImproved(ValidationMixin):
         drivers_frame.grid(row=0, column=1, sticky="nsew", padx=(5, 0), pady=0)  # Reduced padding
         
         # List title
-        drivers_title = tk.Label(drivers_frame, text="📋 Λίστα Οδηγών", 
+        drivers_title = tk.Label(drivers_frame, text=tr("driver_list", self.language), 
                                 font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                                 bg=THEMES[self.current_theme]["frame_bg"])
         drivers_title.pack(pady=(10, 8))  # Reduced padding
@@ -1293,7 +1289,7 @@ class FleetManagerImproved(ValidationMixin):
         search_frame_d = tk.Frame(drivers_frame, bg=THEMES[self.current_theme]["frame_bg"])
         search_frame_d.pack(fill="x", pady=(0, 8), padx=10)  # Reduced padding
         
-        tk.Label(search_frame_d, text="🔍 Αναζήτηση:", font=FONT_NORMAL,
+        tk.Label(search_frame_d, text=tr("search_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1303,7 +1299,7 @@ class FleetManagerImproved(ValidationMixin):
                                            highlightbackground=THEMES[self.current_theme]["border"],
                                            highlightcolor=THEMES[self.current_theme]["accent"])
         self.drivers_search_entry.pack(side="left", padx=(10, 0), fill="x", expand=True)
-        self.drivers_search_var.trace("w", lambda *args: self._load_drivers())
+        self.drivers_search_var.trace_add("write", lambda *args: self._load_drivers())
 
         # Tree container
         tree_container = tk.Frame(drivers_frame, bg=THEMES[self.current_theme]["frame_bg"])
@@ -1315,9 +1311,9 @@ class FleetManagerImproved(ValidationMixin):
         
         # Configure columns
         columns_config = [
-            ("name", "👤 Όνομα", 120),
-            ("surname", "👤 Επώνυμο", 120),
-            ("notes", "📝 Σημειώσεις", 200)
+            ("name", tr("col_name", self.language), 120),
+            ("surname", tr("col_surname", self.language), 120),
+            ("notes", tr("history_notes", self.language), 200)
         ]
         
         for col, text, width in columns_config:
@@ -1350,7 +1346,7 @@ class FleetManagerImproved(ValidationMixin):
         main_frame.pack(fill="both", expand=True, padx=10, pady=10)
         
         # Title
-        title_label = tk.Label(main_frame, text="📈 Αναλυτικά Στοιχεία Οδηγών", 
+        title_label = tk.Label(main_frame, text=tr("analytics_title", self.language), 
                               font=FONT_BIG, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack(pady=(0, 15))
@@ -1360,7 +1356,7 @@ class FleetManagerImproved(ValidationMixin):
         controls_frame.pack(fill="x", pady=(0, 15))
         
         # Driver selection
-        tk.Label(controls_frame, text="🧑 Επιλογή Οδηγού:", font=FONT_NORMAL,
+        tk.Label(controls_frame, text=tr("analytics_select_driver", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left", padx=(0, 10))
         
@@ -1371,14 +1367,14 @@ class FleetManagerImproved(ValidationMixin):
         self.analytics_driver_combo.pack(side="left", padx=(0, 20))
         
         # Date range
-        tk.Label(controls_frame, text="📅 Από:", font=FONT_NORMAL,
+        tk.Label(controls_frame, text=tr("date_from", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left", padx=(0, 5))
         
         self.analytics_start_date = tk.Entry(controls_frame, font=FONT_NORMAL, width=12)
         self.analytics_start_date.pack(side="left", padx=(0, 10))
         
-        tk.Label(controls_frame, text="📅 Έως:", font=FONT_NORMAL,
+        tk.Label(controls_frame, text=tr("date_to", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left", padx=(0, 5))
         
@@ -1386,10 +1382,10 @@ class FleetManagerImproved(ValidationMixin):
         self.analytics_end_date.pack(side="left", padx=(0, 15))
         
         # Buttons
-        ModernButton(controls_frame, text="📊 Ανάλυση", style="primary",
+        ModernButton(controls_frame, text=tr("analytics_button", self.language), style="primary",
                     command=self._show_driver_analytics).pack(side="left", padx=(0, 10))
         
-        ModernButton(controls_frame, text="👥 Όλοι Οδηγοί", style="info",
+        ModernButton(controls_frame, text=tr("analytics_all_drivers", self.language), style="info",
                     command=self._show_all_drivers_summary).pack(side="left")
         
         # Results area with notebook for different views
@@ -1398,15 +1394,15 @@ class FleetManagerImproved(ValidationMixin):
         
         # Summary tab
         self.summary_frame = tk.Frame(results_notebook, bg=THEMES[self.current_theme]["frame_bg"])
-        results_notebook.add(self.summary_frame, text="📋 Σύνοψη")
+        results_notebook.add(self.summary_frame, text=tr("analytics_summary", self.language))
         
         # Details tab
         self.details_frame = tk.Frame(results_notebook, bg=THEMES[self.current_theme]["frame_bg"])
-        results_notebook.add(self.details_frame, text="📈 Λεπτομέρειες")
+        results_notebook.add(self.details_frame, text=tr("analytics_details", self.language))
         
         # Comparison tab
         self.comparison_frame = tk.Frame(results_notebook, bg=THEMES[self.current_theme]["frame_bg"])
-        results_notebook.add(self.comparison_frame, text="⚖️ Σύγκριση")
+        results_notebook.add(self.comparison_frame, text=tr("analytics_comparison", self.language))
         
         # Load drivers for selection
         self._load_analytics_drivers()
@@ -1439,7 +1435,7 @@ class FleetManagerImproved(ValidationMixin):
         tank_frame = ModernFrame(top_section, bg=THEMES[self.current_theme]["frame_bg"])
         tank_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=0)
         
-        tank_title = tk.Label(tank_frame, text="⛽ Κατάσταση Δεξαμενής", 
+        tank_title = tk.Label(tank_frame, text=tr("fuel_tank_status", self.language), 
                              font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                              bg=THEMES[self.current_theme]["frame_bg"])
         tank_title.pack(pady=(15, 10))
@@ -1448,7 +1444,7 @@ class FleetManagerImproved(ValidationMixin):
         tank_info_frame = tk.Frame(tank_frame, bg=THEMES[self.current_theme]["frame_bg"])
         tank_info_frame.pack(fill="x", padx=20, pady=10)
         
-        self.tank_level_label = tk.Label(tank_info_frame, text="Φόρτωση...", 
+        self.tank_level_label = tk.Label(tank_info_frame, text=tr("pump_loading", self.language), 
                                         font=FONT_BIG, fg=THEMES[self.current_theme]["success"],
                                         bg=THEMES[self.current_theme]["frame_bg"])
         self.tank_level_label.pack(pady=10)
@@ -1464,7 +1460,7 @@ class FleetManagerImproved(ValidationMixin):
         progress_frame = tk.Frame(tank_info_frame, bg=THEMES[self.current_theme]["frame_bg"])
         progress_frame.pack(fill="x", padx=20, pady=10)
         
-        tk.Label(progress_frame, text="Επίπεδο Πλήρωσης:", 
+        tk.Label(progress_frame, text=tr("tank_fill_level", self.language), 
                 font=FONT_SMALL, fg=THEMES[self.current_theme]["text_muted"],
                 bg=THEMES[self.current_theme]["frame_bg"]).pack(anchor="w")
         
@@ -1475,16 +1471,16 @@ class FleetManagerImproved(ValidationMixin):
         tank_btn_frame = tk.Frame(tank_frame, bg=THEMES[self.current_theme]["frame_bg"])
         tank_btn_frame.pack(pady=15)
         
-        ModernButton(tank_btn_frame, text="⛽ Ανεφοδιασμός", style="primary", 
+        ModernButton(tank_btn_frame, text=tr("tank_refill", self.language), style="primary", 
                     command=self._refill_tank).pack(side="top", pady=2)
-        ModernButton(tank_btn_frame, text="📋 Ιστορικό", style="info", 
+        ModernButton(tank_btn_frame, text=tr("fuel_history_button", self.language), style="info", 
                     command=self._show_tank_history).pack(side="top", pady=2)
 
         # Pump display (right column)
         pump_frame = ModernFrame(top_section, bg=THEMES[self.current_theme]["frame_bg"])
         pump_frame.grid(row=0, column=1, sticky="nsew", padx=(10, 0), pady=0)
         
-        pump_title = tk.Label(pump_frame, text="⛽ Κατάσταση Αντλίας", 
+        pump_title = tk.Label(pump_frame, text=tr("pump_status", self.language), 
                              font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                              bg=THEMES[self.current_theme]["frame_bg"])
         pump_title.pack(pady=(15, 10))
@@ -1493,14 +1489,14 @@ class FleetManagerImproved(ValidationMixin):
         pump_info_frame = tk.Frame(pump_frame, bg=THEMES[self.current_theme]["frame_bg"])
         pump_info_frame.pack(fill="x", padx=20, pady=10)
         
-        self.pump_reading_label = tk.Label(pump_info_frame, text="Φόρτωση...", 
+        self.pump_reading_label = tk.Label(pump_info_frame, text=tr("pump_loading", self.language), 
                                           font=FONT_BIG, fg=THEMES[self.current_theme]["info"],
                                           bg=THEMES[self.current_theme]["frame_bg"])
         self.pump_reading_label.pack(pady=10)
         
         # Pump info
         pump_info_label = tk.Label(pump_info_frame, 
-                                  text="📊 Συνολικά λίτρα που διανεμήθηκαν από την αντλία", 
+                                  text=tr("pump_total_liters", self.language), 
                                   font=FONT_NORMAL, fg=THEMES[self.current_theme]["text_muted"],
                                   bg=THEMES[self.current_theme]["frame_bg"])
         pump_info_label.pack(pady=(0, 5))
@@ -1513,9 +1509,9 @@ class FleetManagerImproved(ValidationMixin):
         pump_btn_frame = tk.Frame(pump_frame, bg=THEMES[self.current_theme]["frame_bg"])
         pump_btn_frame.pack(pady=15)
         
-        ModernButton(pump_btn_frame, text="📊 Ενημέρωση", style="success", 
+        ModernButton(pump_btn_frame, text=tr("button_refresh", self.language), style="success", 
                     command=self._update_pump_reading).pack(side="top", pady=2)
-        ModernButton(pump_btn_frame, text="📋 Ιστορικό", style="info", 
+        ModernButton(pump_btn_frame, text=tr("fuel_history_button", self.language), style="info", 
                     command=self._show_pump_history).pack(side="top", pady=2)
 
         # Form for fuel addition with modern styling - horizontal layout
@@ -1531,7 +1527,7 @@ class FleetManagerImproved(ValidationMixin):
         form_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=0)
         
         # Title with modern styling
-        title_label = tk.Label(form_frame, text="⛽ Καταχώρηση Καυσίμων", 
+        title_label = tk.Label(form_frame, text=tr("fuel_form_title", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["frame_bg"])
         title_label.pack(pady=(15, 20))
@@ -1544,7 +1540,7 @@ class FleetManagerImproved(ValidationMixin):
         date_frame = tk.Frame(form_container, bg=THEMES[self.current_theme]["frame_bg"])
         date_frame.pack(fill="x", pady=5)
         
-        tk.Label(date_frame, text="📅 Ημερομηνία:", font=FONT_NORMAL, width=12, anchor="w",
+        tk.Label(date_frame, text=tr("fuel_date", self.language), font=FONT_NORMAL, width=12, anchor="w",
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1566,14 +1562,14 @@ class FleetManagerImproved(ValidationMixin):
         driver_frame = tk.Frame(form_container, bg=THEMES[self.current_theme]["frame_bg"])
         driver_frame.pack(fill="x", pady=5)
         
-        tk.Label(driver_frame, text="👤 Οδηγός:", font=FONT_NORMAL, width=12, anchor="w",
+        tk.Label(driver_frame, text=tr("fuel_driver", self.language), font=FONT_NORMAL, width=12, anchor="w",
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
         self.fuel_driver_combo = SearchableCombobox(
             driver_frame, 
             font=FONT_NORMAL, 
-            placeholder="Αναζήτηση οδηγού...",
+            placeholder=tr("fuel_search_driver", self.language),
             width=12
         )
         self.fuel_driver_combo.pack(side="right", fill="x", expand=True)
@@ -1582,14 +1578,14 @@ class FleetManagerImproved(ValidationMixin):
         vehicle_frame = tk.Frame(form_container, bg=THEMES[self.current_theme]["frame_bg"])
         vehicle_frame.pack(fill="x", pady=5)
         
-        tk.Label(vehicle_frame, text="🚗 Όχημα:", font=FONT_NORMAL, width=12, anchor="w",
+        tk.Label(vehicle_frame, text=tr("fuel_vehicle", self.language), font=FONT_NORMAL, width=12, anchor="w",
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
         self.fuel_vehicle_combo = SearchableCombobox(
             vehicle_frame, 
             font=FONT_NORMAL,
-            placeholder="Αναζήτηση οχήματος...",
+            placeholder=tr("fuel_search_vehicle", self.language),
             width=12
         )
         self.fuel_vehicle_combo.pack(side="right", fill="x", expand=True)
@@ -1598,7 +1594,7 @@ class FleetManagerImproved(ValidationMixin):
         liters_frame = tk.Frame(form_container, bg=THEMES[self.current_theme]["frame_bg"])
         liters_frame.pack(fill="x", pady=5)
         
-        tk.Label(liters_frame, text="⛽ Λίτρα:", font=FONT_NORMAL, width=12, anchor="w",
+        tk.Label(liters_frame, text=tr("field_liters", self.language), font=FONT_NORMAL, width=12, anchor="w",
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1620,7 +1616,7 @@ class FleetManagerImproved(ValidationMixin):
         mileage_frame = tk.Frame(form_container, bg=THEMES[self.current_theme]["frame_bg"])
         mileage_frame.pack(fill="x", pady=5)
         
-        tk.Label(mileage_frame, text="🛣️ Χιλιόμετρα:", font=FONT_NORMAL, width=12, anchor="w",
+        tk.Label(mileage_frame, text=tr("field_mileage", self.language), font=FONT_NORMAL, width=12, anchor="w",
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1664,7 +1660,7 @@ class FleetManagerImproved(ValidationMixin):
         pump_frame = tk.Frame(form_container, bg=THEMES[self.current_theme]["frame_bg"])
         pump_frame.pack(fill="x", pady=5)
         
-        tk.Label(pump_frame, text="📊 Μέτρηση:", font=FONT_NORMAL, width=12, anchor="w",
+        tk.Label(pump_frame, text=tr("field_pump_reading", self.language), font=FONT_NORMAL, width=12, anchor="w",
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1693,9 +1689,9 @@ class FleetManagerImproved(ValidationMixin):
         btn_frame = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
         btn_frame.pack(pady=20)
         
-        ModernButton(btn_frame, text="➕ Προσθήκη", style="success", 
+        ModernButton(btn_frame, text=tr("button_add", self.language), style="success", 
                     command=self._add_fuel).pack(pady=5, fill="x")
-        ModernButton(btn_frame, text="🧹 Εκκαθάριση", style="warning", 
+        ModernButton(btn_frame, text=tr("button_clear", self.language), style="warning", 
                     command=self._clear_fuel_form).pack(pady=5, fill="x")
 
         # Right side - Fuel records with modern styling
@@ -1703,7 +1699,7 @@ class FleetManagerImproved(ValidationMixin):
         fuel_frame.grid(row=0, column=1, sticky="nsew", padx=(10, 0), pady=0)
         
         # Title for fuel records
-        fuel_title = tk.Label(fuel_frame, text="📋 Ιστορικό Καυσίμων", 
+        fuel_title = tk.Label(fuel_frame, text=tr("fuel_history", self.language), 
                              font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                              bg=THEMES[self.current_theme]["frame_bg"])
         fuel_title.pack(pady=(15, 10))
@@ -1718,12 +1714,12 @@ class FleetManagerImproved(ValidationMixin):
         
         # Configure columns
         columns_config = [
-            ("date", "📅 Ημερομηνία", 120),
-            ("driver", "👤 Οδηγός", 150),
-            ("vehicle", "🚗 Όχημα", 120),
-            ("liters", "⛽ Λίτρα", 100),
-            ("mileage", "🛣️ Χιλιόμετρα", 120),
-            ("cost", "💰 Κόστος", 100)
+            ("date", tr("history_date", self.language), 120),
+            ("driver", tr("history_driver", self.language), 150),
+            ("vehicle", tr("history_vehicle", self.language), 120),
+            ("liters", tr("history_liters", self.language), 100),
+            ("mileage", tr("col_mileage", self.language), 120),
+            ("cost", tr("col_cost", self.language), 100)
         ]
         
         for col, text, width in columns_config:
@@ -1767,7 +1763,7 @@ class FleetManagerImproved(ValidationMixin):
         title_frame = tk.Frame(scrollable_frame, bg=THEMES[self.current_theme]["bg"])
         title_frame.pack(fill="x", padx=20, pady=(20, 10))
         
-        title_label = tk.Label(title_frame, text="🎯 Διαχείριση Σκοπών", 
+        title_label = tk.Label(title_frame, text=tr("purposes_title", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack()
@@ -1785,7 +1781,7 @@ class FleetManagerImproved(ValidationMixin):
         form_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=0)
         
         # Form title
-        form_title = tk.Label(form_frame, text="➕ Καταχώρηση Σκοπού", 
+        form_title = tk.Label(form_frame, text=tr("purpose_form_title", self.language), 
                              font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                              bg=THEMES[self.current_theme]["frame_bg"])
         form_title.pack(pady=(15, 20))
@@ -1795,7 +1791,7 @@ class FleetManagerImproved(ValidationMixin):
         form_container.pack(fill="x", padx=15, pady=10)
         
         # Name field
-        tk.Label(form_container, text="🎯 Όνομα Σκοπού:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("purpose_name", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(0, 5))
         
@@ -1811,7 +1807,7 @@ class FleetManagerImproved(ValidationMixin):
         self.ent_purpose_name.pack(fill="x", pady=(0, 15))
         
         # Description field
-        tk.Label(form_container, text="📝 Περιγραφή:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("purpose_description", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(0, 5))
         
@@ -1827,7 +1823,7 @@ class FleetManagerImproved(ValidationMixin):
         self.ent_purpose_description.pack(fill="x", pady=(0, 15))
         
         # Category field
-        tk.Label(form_container, text="📂 Κατηγορία:", font=FONT_NORMAL,
+        tk.Label(form_container, text=tr("search_category", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(0, 5))
         
@@ -1846,15 +1842,15 @@ class FleetManagerImproved(ValidationMixin):
         btn_frame = tk.Frame(form_frame, bg=THEMES[self.current_theme]["frame_bg"])
         btn_frame.pack(pady=15)
         
-        ModernButton(btn_frame, text="➕ Προσθήκη", style="success", 
+        ModernButton(btn_frame, text=tr("button_add", self.language), style="success", 
                     command=self._add_purpose).pack(pady=2)
-        ModernButton(btn_frame, text="✏️ Ενημέρωση", style="primary", 
+        ModernButton(btn_frame, text=tr("button_update", self.language), style="primary", 
                     command=self._update_purpose).pack(pady=2)
-        ModernButton(btn_frame, text="🗑️ Απενεργοποίηση", style="danger", 
+        ModernButton(btn_frame, text=tr("purpose_deactivate", self.language), style="danger", 
                     command=self._delete_purpose).pack(pady=2)
-        ModernButton(btn_frame, text="♻️ Επαναφορά", style="warning", 
+        ModernButton(btn_frame, text=tr("purpose_restore", self.language), style="warning", 
                     command=self._restore_purpose).pack(pady=2)
-        ModernButton(btn_frame, text="🧹 Εκκαθάριση", style="warning", 
+        ModernButton(btn_frame, text=tr("button_clear", self.language), style="warning", 
                     command=self._clear_purpose_form).pack(pady=2)
 
         # Right column - Purposes list
@@ -1862,7 +1858,7 @@ class FleetManagerImproved(ValidationMixin):
         purposes_frame.grid(row=0, column=1, sticky="nsew", padx=(10, 0), pady=0)
         
         # List title
-        purposes_title = tk.Label(purposes_frame, text="📋 Λίστα Σκοπών", 
+        purposes_title = tk.Label(purposes_frame, text=tr("purpose_list", self.language), 
                                 font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                                 bg=THEMES[self.current_theme]["frame_bg"])
         purposes_title.pack(pady=(15, 10))
@@ -1872,7 +1868,7 @@ class FleetManagerImproved(ValidationMixin):
         search_frame.pack(fill="x", pady=(0, 10), padx=15)
         
         # Search field
-        tk.Label(search_frame, text="🔍 Αναζήτηση:", font=FONT_NORMAL,
+        tk.Label(search_frame, text=tr("search_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1882,10 +1878,10 @@ class FleetManagerImproved(ValidationMixin):
                                            highlightbackground=THEMES[self.current_theme]["border"],
                                            highlightcolor=THEMES[self.current_theme]["accent"])
         self.purposes_search_entry.pack(side="left", padx=(10, 15), fill="x", expand=True)
-        self.purposes_search_var.trace("w", lambda *args: self._load_purposes())
+        self.purposes_search_var.trace_add("write", lambda *args: self._load_purposes())
         
         # Filter by category
-        tk.Label(search_frame, text="📂 Κατηγορία:", font=FONT_NORMAL,
+        tk.Label(search_frame, text=tr("search_category", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(side="left")
         
@@ -1900,13 +1896,13 @@ class FleetManagerImproved(ValidationMixin):
             width=12
         )
         self.purpose_filter_combo.pack(side="left", padx=(5, 0))
-        self.purpose_filter_var.trace("w", lambda *args: self._load_purposes())
+        self.purpose_filter_var.trace_add("write", lambda *args: self._load_purposes())
 
         # Show inactive checkbox
         self.show_inactive_var = tk.BooleanVar()
         show_inactive_cb = tk.Checkbutton(
             search_frame,
-            text="Εμφάνιση απενεργοποιημένων",
+            text=tr("show_inactive", self.language),
             variable=self.show_inactive_var,
             font=FONT_SMALL,
             bg=THEMES[self.current_theme]["frame_bg"],
@@ -1925,10 +1921,10 @@ class FleetManagerImproved(ValidationMixin):
         
         # Configure columns
         columns_config = [
-            ("name", "🎯 Όνομα", 150),
-            ("description", "📝 Περιγραφή", 200),
-            ("category", "📂 Κατηγορία", 120),
-            ("active", "✅ Ενεργός", 80)
+            ("name", tr("purpose_name_column", self.language), 150),
+            ("description", tr("col_description", self.language), 200),
+            ("category", tr("col_category", self.language), 120),
+            ("active", tr("col_active", self.language), 80)
         ]
         
         for col, text, width in columns_config:
@@ -1961,7 +1957,7 @@ class FleetManagerImproved(ValidationMixin):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
         
         # Title
-        title_label = tk.Label(main_frame, text="📊 Αναφορές & Εξαγωγές", 
+        title_label = tk.Label(main_frame, text=tr("reports_title", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack(pady=(0, 20))
@@ -1970,7 +1966,7 @@ class FleetManagerImproved(ValidationMixin):
         monthly_frame = ModernFrame(main_frame, bg=THEMES[self.current_theme]["frame_bg"])
         monthly_frame.pack(fill="x", pady=(0, 20))
         
-        monthly_title = tk.Label(monthly_frame, text="📅 Μηνιαίες Αναφορές", 
+        monthly_title = tk.Label(monthly_frame, text=tr("monthly_reports", self.language), 
                                 font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                                 bg=THEMES[self.current_theme]["frame_bg"])
         monthly_title.pack(pady=(15, 15))
@@ -1979,7 +1975,7 @@ class FleetManagerImproved(ValidationMixin):
         date_frame = tk.Frame(monthly_frame, bg=THEMES[self.current_theme]["frame_bg"])
         date_frame.pack(pady=10)
         
-        tk.Label(date_frame, text="Μήνας:", font=FONT_NORMAL,
+        tk.Label(date_frame, text=tr("month", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=0, padx=5)
         self.month_var = tk.StringVar(value=str(datetime.now().month))
@@ -1987,7 +1983,7 @@ class FleetManagerImproved(ValidationMixin):
                                   width=10, state="readonly")
         month_combo.grid(row=0, column=1, padx=5)
         
-        tk.Label(date_frame, text="Έτος:", font=FONT_NORMAL,
+        tk.Label(date_frame, text=tr("year", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["frame_bg"], 
                 fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=2, padx=5)
         self.year_var = tk.StringVar(value=str(datetime.now().year))
@@ -2000,18 +1996,18 @@ class FleetManagerImproved(ValidationMixin):
         btn_frame_monthly = tk.Frame(monthly_frame, bg=THEMES[self.current_theme]["frame_bg"])
         btn_frame_monthly.pack(pady=15)
         
-        ModernButton(btn_frame_monthly, text="📄 Εξαγωγή CSV", style="primary", 
+        ModernButton(btn_frame_monthly, text=tr("export_csv", self.language), style="primary", 
                     command=self._export_monthly_report_csv).pack(side="left", padx=5)
         
         if EXCEL_AVAILABLE:
-            ModernButton(btn_frame_monthly, text="📊 Εξαγωγή Excel", style="success", 
+            ModernButton(btn_frame_monthly, text=tr("export_excel", self.language), style="success", 
                         command=self._export_monthly_report_excel).pack(side="left", padx=5)
         
         # General Reports Section
         general_frame = ModernFrame(main_frame, bg=THEMES[self.current_theme]["frame_bg"])
         general_frame.pack(fill="x", pady=(0, 20))
         
-        general_title = tk.Label(general_frame, text="📋 Γενικές Εξαγωγές", 
+        general_title = tk.Label(general_frame, text=tr("general_exports", self.language), 
                                 font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                                 bg=THEMES[self.current_theme]["frame_bg"])
         general_title.pack(pady=(15, 15))
@@ -2019,21 +2015,21 @@ class FleetManagerImproved(ValidationMixin):
         btn_frame_general = tk.Frame(general_frame, bg=THEMES[self.current_theme]["frame_bg"])
         btn_frame_general.pack(pady=10)
         
-        ModernButton(btn_frame_general, text="🚗 Εξαγωγή Κινήσεων", style="primary", 
+        ModernButton(btn_frame_general, text=tr("export_movements", self.language), style="primary", 
                     command=self._export_movements_csv).pack(side="left", padx=5)
         
-        ModernButton(btn_frame_general, text="⛽ Εξαγωγή Καυσίμων", style="primary", 
+        ModernButton(btn_frame_general, text=tr("export_fuel", self.language), style="primary", 
                     command=self._export_fuel_csv).pack(side="left", padx=5)
         
         if EXCEL_AVAILABLE:
-            ModernButton(btn_frame_general, text="📊 Γενική Αναφορά Excel", style="success", 
+            ModernButton(btn_frame_general, text=tr("general_excel", self.language), style="success", 
                         command=self._export_excel).pack(side="left", padx=5)
         
         # Statistics Section
         stats_frame = ModernFrame(main_frame, bg=THEMES[self.current_theme]["frame_bg"])
         stats_frame.pack(fill="both", expand=True)
         
-        stats_title = tk.Label(stats_frame, text="📈 Στατιστικά", 
+        stats_title = tk.Label(stats_frame, text=tr("statistics", self.language), 
                               font=FONT_SUBTITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["frame_bg"])
         stats_title.pack(pady=(15, 15))
@@ -2056,7 +2052,7 @@ class FleetManagerImproved(ValidationMixin):
         # Refresh button
         refresh_btn_frame = tk.Frame(stats_frame, bg=THEMES[self.current_theme]["frame_bg"])
         refresh_btn_frame.pack(pady=10)
-        ModernButton(refresh_btn_frame, text="🔄 Ανανέωση Στατιστικών", style="info", 
+        ModernButton(refresh_btn_frame, text=tr("refresh_statistics", self.language), style="info", 
                     command=self._update_statistics).pack()
         
         self._update_statistics()
@@ -2073,18 +2069,18 @@ class FleetManagerImproved(ValidationMixin):
             
             # Validate required fields
             required_fields = {
-                "Πινακίδα": plate
+                tr("report_plate", self.language): plate
             }
             
             is_valid, error_msg = self.validate_required_fields(required_fields)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα Επικύρωσης", error_msg)
+                messagebox.showerror(tr("validation_error_title", self.language), error_msg)
                 return
             
             # Validate plate format
             is_valid, validated_plate = DataValidator.is_valid_plate(plate)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", validated_plate)
+                messagebox.showerror(tr("general_error_title", self.language), validated_plate)
                 return
             
             self.db.cursor.execute("""
@@ -2100,19 +2096,19 @@ class FleetManagerImproved(ValidationMixin):
             
             self.status_bar.set_status(f"Όχημα {validated_plate} προστέθηκε επιτυχώς")
             log_user_action("Vehicle added", f"Plate: {validated_plate}")
-            messagebox.showinfo("✅ Επιτυχία", "Το όχημα προστέθηκε επιτυχώς!")
+            messagebox.showinfo(tr("success_message_title", self.language), tr("vehicle_added", self.language))
             
         except sqlite3.IntegrityError:
-            messagebox.showerror("❌ Σφάλμα", "Η πινακίδα υπάρχει ήδη!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("vehicle_exists", self.language))
         except Exception as e:
             logging.error(f"Error adding vehicle: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την προσθήκη: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την προσθήκη: {str(e)}")
 
     def _update_vehicle(self):
         """Update selected vehicle"""
         selection = self.tree_vehicles.selection()
         if not selection:
-            messagebox.showerror("❌ Σφάλμα", "Παρακαλώ επιλέξτε όχημα!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("select_vehicle", self.language))
             return
         
         try:
@@ -2128,7 +2124,7 @@ class FleetManagerImproved(ValidationMixin):
             # Validate plate
             is_valid, validated_plate = DataValidator.is_valid_plate(plate)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", validated_plate)
+                messagebox.showerror(tr("general_error_title", self.language), validated_plate)
                 return
             
             self.db.cursor.execute("""
@@ -2144,19 +2140,19 @@ class FleetManagerImproved(ValidationMixin):
             
             self.status_bar.set_status(f"Όχημα {validated_plate} ενημερώθηκε επιτυχώς")
             log_user_action("Vehicle updated", f"Plate: {validated_plate}")
-            messagebox.showinfo("✅ Επιτυχία", "Το όχημα ενημερώθηκε επιτυχώς!")
+            messagebox.showinfo(tr("success_message_title", self.language), tr("vehicle_updated", self.language))
             
         except sqlite3.IntegrityError:
-            messagebox.showerror("❌ Σφάλμα", "Η πινακίδα υπάρχει ήδη!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("vehicle_exists", self.language))
         except Exception as e:
             logging.error(f"Error updating vehicle: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την ενημέρωση: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την ενημέρωση: {str(e)}")
 
     def _delete_vehicle(self):
         """Delete selected vehicle"""
         selection = self.tree_vehicles.selection()
         if not selection:
-            messagebox.showerror("❌ Σφάλμα", "Παρακαλώ επιλέξτε όχημα!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("select_vehicle", self.language))
             return
         
         item = selection[0]
@@ -2164,8 +2160,8 @@ class FleetManagerImproved(ValidationMixin):
         
         if ConfirmDialog(
             self.root,
-            "🗑️ Επιβεβαίωση Διαγραφής",
-            f"Είστε σίγουρος ότι θέλετε να διαγράψετε το όχημα {plate};\n\nΑυτή η ενέργεια θα διαγράψει και όλες τις σχετικές κινήσεις και καύσιμα!"
+            tr("vehicle_delete_confirm_title", self.language),
+            tr("vehicle_delete_confirm", self.language)
         ).show():
             try:
                 self.db.cursor.execute("DELETE FROM vehicles WHERE plate = ?", (plate,))
@@ -2174,13 +2170,13 @@ class FleetManagerImproved(ValidationMixin):
                 self._load_vehicles()
                 self._refresh_movement_combos()
                 
-                self.status_bar.set_status(f"Όχημα {plate} διαγράφηκε επιτυχώς")
+                self.status_bar.set_status(tr("vehicle_deleted_status", self.language))
                 log_user_action("Vehicle deleted", f"Plate: {plate}")
-                messagebox.showinfo("✅ Επιτυχία", "Το όχημα διαγράφηκε επιτυχώς!")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("vehicle_deleted", self.language))
                 
             except Exception as e:
                 logging.error(f"Error deleting vehicle: {e}")
-                messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την διαγραφή: {str(e)}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την διαγραφή: {str(e)}")
 
     def _clear_vehicle_form(self):
         """Clear vehicle form"""
@@ -2190,7 +2186,7 @@ class FleetManagerImproved(ValidationMixin):
         if hasattr(self, 'ent_vpurpose'):
             self.ent_vpurpose.set("")
         self.photo_path_var.set("")
-        self.photo_label.config(text="Δεν έχει επιλεγεί φωτογραφία")
+        self.photo_label.config(text=tr("no_photo_selected", self.language))
 
     def _select_vehicle_from_tree(self, event=None):
         """Select vehicle from tree"""
@@ -2217,7 +2213,7 @@ class FleetManagerImproved(ValidationMixin):
                     self.photo_label.config(text=os.path.basename(result[0]))
                 else:
                     self.photo_path_var.set("")
-                    self.photo_label.config(text="Δεν έχει επιλεγεί φωτογραφία")
+                    self.photo_label.config(text=tr("no_photo_selected", self.language))
             except Exception as e:
                 logging.error(f"Error getting photo path: {e}")
 
@@ -2244,12 +2240,12 @@ class FleetManagerImproved(ValidationMixin):
                 
         except Exception as e:
             logging.error(f"Error loading vehicles: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη φόρτωση οχημάτων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση οχημάτων: {str(e)}")
 
     def _select_photo(self):
         """Select photo for vehicle"""
         file_path = filedialog.askopenfilename(
-            title="Επιλογή Φωτογραφίας",
+            title=tr("photo_choose", self.language),
             filetypes=[("Image files", "*.jpg *.jpeg *.png *.bmp *.gif")]
         )
         
@@ -2264,23 +2260,23 @@ class FleetManagerImproved(ValidationMixin):
                 shutil.copy2(file_path, dest_path)
                 self.photo_path_var.set(dest_path)
                 self.photo_label.config(text=filename)
-                self.status_bar.set_status("Φωτογραφία επιλέχθηκε επιτυχώς")
+                self.status_bar.set_status(tr("status_photo_selected", self.language))
             except Exception as e:
                 logging.error(f"Error copying photo: {e}")
-                messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την αντιγραφή: {str(e)}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την αντιγραφή: {str(e)}")
 
     def _view_photo(self):
         """View selected photo"""
         photo_path = self.photo_path_var.get()
         if not photo_path or not os.path.exists(photo_path):
-            messagebox.showerror("❌ Σφάλμα", "Δεν υπάρχει φωτογραφία!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("photo_missing", self.language))
             return
         
         try:
             if PIL_AVAILABLE:
                 # Create photo viewer window
                 photo_window = tk.Toplevel(self.root)
-                photo_window.title("Προβολή Φωτογραφίας")
+                photo_window.title(tr("photo_view_title", self.language))
                 photo_window.configure(bg=THEMES[self.current_theme]["bg"])
                 
                 # Load and resize image
@@ -2293,10 +2289,10 @@ class FleetManagerImproved(ValidationMixin):
                 label.image = photo  # Keep a reference
                 label.pack(padx=10, pady=10)
             else:
-                messagebox.showinfo("📷 Φωτογραφία", f"Φωτογραφία: {photo_path}")
+                messagebox.showinfo(tr("photo_window_title", self.language), f"Φωτογραφία: {photo_path}")
         except Exception as e:
             logging.error(f"Error viewing photo: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την προβολή: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την προβολή: {str(e)}")
     
     # Driver management methods
     def _add_driver(self):
@@ -2308,24 +2304,24 @@ class FleetManagerImproved(ValidationMixin):
             
             # Validate required fields
             required_fields = {
-                "Όνομα": name,
-                "Επώνυμο": surname
+                tr("field_first_name", self.language): name,
+                tr("field_last_name", self.language): surname
             }
             
             is_valid, error_msg = self.validate_required_fields(required_fields)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα Επικύρωσης", error_msg)
+                messagebox.showerror(tr("validation_error_title", self.language), error_msg)
                 return
             
             # Validate names
             is_valid, validated_name = DataValidator.is_valid_name(name)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", f"Όνομα: {validated_name}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Όνομα: {validated_name}")
                 return
                 
             is_valid, validated_surname = DataValidator.is_valid_name(surname)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", f"Επώνυμο: {validated_surname}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Επώνυμο: {validated_surname}")
                 return
             
             self.db.cursor.execute("""
@@ -2341,17 +2337,17 @@ class FleetManagerImproved(ValidationMixin):
             
             self.status_bar.set_status(f"Οδηγός {validated_name} {validated_surname} προστέθηκε επιτυχώς")
             log_user_action("Driver added", f"Name: {validated_name} {validated_surname}")
-            messagebox.showinfo("✅ Επιτυχία", "Ο οδηγός προστέθηκε επιτυχώς!")
+            messagebox.showinfo(tr("success_message_title", self.language), tr("driver_added", self.language))
             
         except Exception as e:
             logging.error(f"Error adding driver: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την προσθήκη: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την προσθήκη: {str(e)}")
 
     def _update_driver(self):
         """Update selected driver"""
         selection = self.tree_drivers.selection()
         if not selection:
-            messagebox.showerror("❌ Σφάλμα", "Παρακαλώ επιλέξτε οδηγό!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("select_driver", self.language))
             return
         
         try:
@@ -2365,12 +2361,12 @@ class FleetManagerImproved(ValidationMixin):
             # Validate names
             is_valid, validated_name = DataValidator.is_valid_name(name)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", f"Όνομα: {validated_name}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Όνομα: {validated_name}")
                 return
                 
             is_valid, validated_surname = DataValidator.is_valid_name(surname)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", f"Επώνυμο: {validated_surname}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Επώνυμο: {validated_surname}")
                 return
             
             self.db.cursor.execute("""
@@ -2386,17 +2382,17 @@ class FleetManagerImproved(ValidationMixin):
             
             self.status_bar.set_status(f"Οδηγός {validated_name} {validated_surname} ενημερώθηκε επιτυχώς")
             log_user_action("Driver updated", f"Name: {validated_name} {validated_surname}")
-            messagebox.showinfo("✅ Επιτυχία", "Ο οδηγός ενημερώθηκε επιτυχώς!")
+            messagebox.showinfo(tr("success_message_title", self.language), tr("driver_updated", self.language))
             
         except Exception as e:
             logging.error(f"Error updating driver: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την ενημέρωση: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την ενημέρωση: {str(e)}")
 
     def _delete_driver(self):
         """Delete selected driver"""
         selection = self.tree_drivers.selection()
         if not selection:
-            messagebox.showerror("❌ Σφάλμα", "Παρακαλώ επιλέξτε οδηγό!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("select_driver", self.language))
             return
         
         item = selection[0]
@@ -2405,8 +2401,8 @@ class FleetManagerImproved(ValidationMixin):
         
         if ConfirmDialog(
             self.root,
-            "🗑️ Επιβεβαίωση Διαγραφής",
-            f"Είστε σίγουρος ότι θέλετε να διαγράψετε τον οδηγό {driver_name};\n\nΑυτή η ενέργεια θα διαγράψει και όλες τις σχετικές κινήσεις και καύσιμα!"
+            tr("vehicle_delete_confirm_title", self.language),
+            tr("driver_delete_confirm", self.language)
         ).show():
             try:
                 self.db.cursor.execute("DELETE FROM drivers WHERE name = ? AND surname = ?", (values[0], values[1]))
@@ -2417,11 +2413,11 @@ class FleetManagerImproved(ValidationMixin):
                 
                 self.status_bar.set_status(f"Οδηγός {driver_name} διαγράφηκε επιτυχώς")
                 log_user_action("Driver deleted", f"Name: {driver_name}")
-                messagebox.showinfo("✅ Επιτυχία", "Ο οδηγός διαγράφηκε επιτυχώς!")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("driver_deleted", self.language))
                 
             except Exception as e:
                 logging.error(f"Error deleting driver: {e}")
-                messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την διαγραφή: {str(e)}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την διαγραφή: {str(e)}")
 
     def _clear_driver_form(self):
         """Clear driver form"""
@@ -2466,7 +2462,7 @@ class FleetManagerImproved(ValidationMixin):
                 
         except Exception as e:
             logging.error(f"Error loading drivers: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη φόρτωση οδηγών: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση οδηγών: {str(e)}")
     
     # Fuel management methods
     def _add_fuel(self):
@@ -2482,26 +2478,26 @@ class FleetManagerImproved(ValidationMixin):
             
             # Validate required fields
             required_fields = {
-                "Ημερομηνία": date,
-                "Οδηγός": driver,
-                "Όχημα": vehicle,
-                "Λίτρα": liters_str
+                tr("report_date", self.language): date,
+                tr("report_driver", self.language): driver,
+                tr("report_vehicle", self.language): vehicle,
+                tr("report_liters", self.language): liters_str
             }
             
             is_valid, error_msg = self.validate_required_fields(required_fields)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα Επικύρωσης", error_msg)
+                messagebox.showerror(tr("validation_error_title", self.language), error_msg)
                 return
             
             # Validate date
             if not validate_date(date):
-                messagebox.showerror("❌ Σφάλμα", "Μη έγκυρη ημερομηνία! Χρησιμοποιήστε τη μορφή YYYY-MM-DD")
+                messagebox.showerror(tr("general_error_title", self.language), tr("invalid_date", self.language))
                 return
             
             # Validate fuel amount
             is_valid, liters = DataValidator.is_valid_fuel(liters_str)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", liters)
+                messagebox.showerror(tr("general_error_title", self.language), liters)
                 return
             
             # Validate mileage if provided
@@ -2509,7 +2505,7 @@ class FleetManagerImproved(ValidationMixin):
             if mileage_str:
                 is_valid, mileage = DataValidator.is_valid_km(mileage_str)
                 if not is_valid:
-                    messagebox.showerror("❌ Σφάλμα", mileage)
+                    messagebox.showerror(tr("general_error_title", self.language), mileage)
                     return
             
             # Validate cost if provided
@@ -2518,10 +2514,10 @@ class FleetManagerImproved(ValidationMixin):
                 try:
                     cost = float(cost_str)
                     if cost < 0:
-                        messagebox.showerror("❌ Σφάλμα", "Το κόστος δεν μπορεί να είναι αρνητικό!")
+                        messagebox.showerror(tr("general_error_title", self.language), tr("negative_cost", self.language))
                         return
                 except ValueError:
-                    messagebox.showerror("❌ Σφάλμα", "Το κόστος πρέπει να είναι έγκυρος αριθμός!")
+                    messagebox.showerror(tr("general_error_title", self.language), tr("invalid_cost", self.language))
                     return
             
             # Get IDs
@@ -2529,11 +2525,11 @@ class FleetManagerImproved(ValidationMixin):
             vehicle_id = self._get_vehicle_id(vehicle)
             
             if not driver_id:
-                messagebox.showerror("❌ Σφάλμα", "Μη έγκυρος οδηγός!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("invalid_driver", self.language))
                 return
             
             if not vehicle_id:
-                messagebox.showerror("❌ Σφάλμα", "Μη έγκυρο όχημα!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("invalid_vehicle", self.language))
                 return
             
             # Check tank level
@@ -2591,13 +2587,13 @@ class FleetManagerImproved(ValidationMixin):
             self._load_fuel()
             self._update_tank_level()
             
-            self.status_bar.set_status(f"Καύσιμο καταχωρήθηκε: {liters:.1f}L για {vehicle}")
+            self.status_bar.set_status(tr("fuel_added_status", self.language))
             log_user_action("Fuel added", f"Vehicle: {vehicle}, Liters: {liters:.1f}")
-            messagebox.showinfo("✅ Επιτυχία", "Το καύσιμο καταχωρήθηκε επιτυχώς!")
+            messagebox.showinfo(tr("success_message_title", self.language), tr("fuel_added", self.language))
             
         except Exception as e:
             logging.error(f"Error adding fuel: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την καταχώρηση: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την καταχώρηση: {str(e)}")
 
     def _clear_fuel_form(self):
         """Clear fuel form"""
@@ -2611,7 +2607,7 @@ class FleetManagerImproved(ValidationMixin):
     def _refill_tank(self):
         """Refill tank dialog"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("⛽ Ανεφοδιασμός Δεξαμενής")
+        dialog.title(tr("tank_refill_title", self.language))
         dialog.geometry("400x300")
         dialog.resizable(False, False)
         dialog.configure(bg=THEMES[self.current_theme]["bg"])
@@ -2625,7 +2621,7 @@ class FleetManagerImproved(ValidationMixin):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
         
         # Title
-        title_label = tk.Label(main_frame, text="⛽ Ανεφοδιασμός Δεξαμενής", 
+        title_label = tk.Label(main_frame, text=tr("tank_refill_title", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack(pady=(0, 20))
@@ -2651,7 +2647,7 @@ class FleetManagerImproved(ValidationMixin):
         input_frame = tk.Frame(main_frame, bg=THEMES[self.current_theme]["bg"])
         input_frame.pack(pady=10)
         
-        tk.Label(input_frame, text="⛽ Λίτρα Ανεφοδιασμού:", font=FONT_NORMAL,
+        tk.Label(input_frame, text=tr("tank_refill_liters", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(0, 5))
         
@@ -2661,11 +2657,11 @@ class FleetManagerImproved(ValidationMixin):
         liters_entry.pack(pady=(0, 10))
         liters_entry.focus()
         
-        tk.Label(input_frame, text="📝 Σημειώσεις:", font=FONT_NORMAL,
+        tk.Label(input_frame, text=tr("notes_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(10, 5))
         
-        notes_var = tk.StringVar(value="Ανεφοδιασμός κεντρικής δεξαμενής")
+        notes_var = tk.StringVar(value=tr("tank_refill_default_note", self.language))
         notes_entry = tk.Entry(input_frame, textvariable=notes_var, font=FONT_NORMAL,
                               width=20, relief="flat", borderwidth=1, highlightthickness=1)
         notes_entry.pack(pady=(0, 20))
@@ -2673,19 +2669,19 @@ class FleetManagerImproved(ValidationMixin):
         def confirm_refill():
             try:
                 liters_str = liters_var.get()
-                notes = notes_var.get() or "Ανεφοδιασμός δεξαμενής"
+                notes = notes_var.get() or tr("tank_refill_note_fallback", self.language)
                 
                 if not liters_str:
-                    messagebox.showerror("❌ Σφάλμα", "Παρακαλώ εισάγετε τα λίτρα!")
+                    messagebox.showerror(tr("general_error_title", self.language), tr("enter_liters", self.language))
                     return
                 
                 liters = float(liters_str)
                 if liters <= 0:
-                    messagebox.showerror("❌ Σφάλμα", "Τα λίτρα πρέπει να είναι θετικός αριθμός!")
+                    messagebox.showerror(tr("general_error_title", self.language), tr("positive_liters", self.language))
                     return
                 
                 if liters > remaining_capacity:
-                    messagebox.showerror("❌ Σφάλμα", 
+                    messagebox.showerror(tr("general_error_title", self.language), 
                                        f"Δεν χωράνε {liters:.1f}L!\nΜέγιστα διαθέσιμα: {remaining_capacity:.1f}L")
                     return
                 
@@ -2698,22 +2694,22 @@ class FleetManagerImproved(ValidationMixin):
                 self.db.conn.commit()
                 self._update_tank_level()
                 
-                messagebox.showinfo("✅ Επιτυχία", f"Η δεξαμενή ανεφοδιάστηκε με {liters:.1f}L!")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("tank_refill_success_msg", self.language))
                 dialog.destroy()
                 
             except ValueError:
-                messagebox.showerror("❌ Σφάλμα", "Παρακαλώ εισάγετε έγκυρο αριθμό λίτρων!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("valid_liters", self.language))
             except Exception as e:
                 logging.error(f"Error refilling tank: {e}")
-                messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τον ανεφοδιασμό: {str(e)}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τον ανεφοδιασμό: {str(e)}")
         
         # Buttons
         btn_frame = tk.Frame(main_frame, bg=THEMES[self.current_theme]["bg"])
         btn_frame.pack(pady=20)
         
-        ModernButton(btn_frame, text="✅ Ανεφοδιασμός", style="success", 
+        ModernButton(btn_frame, text=tr("button_refill", self.language), style="success", 
                     command=confirm_refill).pack(side="left", padx=5)
-        ModernButton(btn_frame, text="❌ Ακύρωση", style="danger", 
+        ModernButton(btn_frame, text=tr("button_cancel", self.language), style="danger", 
                     command=dialog.destroy).pack(side="left", padx=5)
         
         # Enter key binding
@@ -2722,7 +2718,7 @@ class FleetManagerImproved(ValidationMixin):
     def _show_tank_history(self):
         """Show tank history"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("📋 Ιστορικό Δεξαμενής")
+        dialog.title(tr("tank_history_title", self.language))
         dialog.geometry("700x500")
         dialog.configure(bg=THEMES[self.current_theme]["bg"])
         
@@ -2735,7 +2731,7 @@ class FleetManagerImproved(ValidationMixin):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
         
         # Title
-        title_label = tk.Label(main_frame, text="📋 Ιστορικό Κινήσεων Δεξαμενής", 
+        title_label = tk.Label(main_frame, text=tr("tank_history_heading", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack(pady=(0, 20))
@@ -2748,10 +2744,10 @@ class FleetManagerImproved(ValidationMixin):
                            show="headings", height=15)
         
         # Configure columns
-        tree.heading("date", text="📅 Ημερομηνία")
-        tree.heading("type", text="🔄 Τύπος")
-        tree.heading("liters", text="⛽ Λίτρα")
-        tree.heading("notes", text="📝 Σημειώσεις")
+        tree.heading("date", text=tr("history_date", self.language))
+        tree.heading("type", text=tr("history_type", self.language))
+        tree.heading("liters", text=tr("history_liters", self.language))
+        tree.heading("notes", text=tr("history_notes", self.language))
         
         tree.column("date", width=120, anchor="center")
         tree.column("type", width=100, anchor="center")
@@ -2767,7 +2763,7 @@ class FleetManagerImproved(ValidationMixin):
             """)
             
             for row in self.db.cursor.fetchall():
-                type_display = "📈 Ανεφοδιασμός" if row[1] == 'fill' else "📉 Κατανάλωση"
+                type_display = tr("tank_type_fill", self.language) if row[1] == 'fill' else tr("tank_type_consume", self.language)
                 tree.insert("", "end", values=(
                     row[0],  # date
                     type_display,  # type
@@ -2785,7 +2781,7 @@ class FleetManagerImproved(ValidationMixin):
         v_scrollbar.pack(side="right", fill="y")
         
         # Close button
-        ModernButton(main_frame, text="❌ Κλείσιμο", style="secondary", 
+        ModernButton(main_frame, text=tr("button_close", self.language), style="secondary", 
                     command=dialog.destroy).pack(pady=20)
 
     def _get_current_pump_reading(self):
@@ -2795,12 +2791,12 @@ class FleetManagerImproved(ValidationMixin):
             self.fuel_pump_reading_var.set(str(current_reading))
         except Exception as e:
             logging.error(f"Error getting pump reading: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την ανάκτηση μέτρησης: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την ανάκτηση μέτρησης: {str(e)}")
 
     def _update_pump_reading(self):
         """Update pump reading dialog"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("📊 Ενημέρωση Μετρητή Αντλίας")
+        dialog.title(tr("pump_update_title", self.language))
         dialog.geometry("450x350")
         dialog.resizable(False, False)
         dialog.configure(bg=THEMES[self.current_theme]["bg"])
@@ -2814,7 +2810,7 @@ class FleetManagerImproved(ValidationMixin):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
         
         # Title
-        title_label = tk.Label(main_frame, text="📊 Ενημέρωση Μετρητή Αντλίας", 
+        title_label = tk.Label(main_frame, text=tr("pump_update_title", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack(pady=(0, 20))
@@ -2834,7 +2830,7 @@ class FleetManagerImproved(ValidationMixin):
         input_frame = tk.Frame(main_frame, bg=THEMES[self.current_theme]["bg"])
         input_frame.pack(pady=10)
         
-        tk.Label(input_frame, text="📊 Νέα Μέτρηση:", font=FONT_NORMAL,
+        tk.Label(input_frame, text=tr("pump_new_reading", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(0, 5))
         
@@ -2844,7 +2840,7 @@ class FleetManagerImproved(ValidationMixin):
         new_reading_entry.pack(pady=(0, 10))
         new_reading_entry.focus()
         
-        tk.Label(input_frame, text="📝 Σημειώσεις:", font=FONT_NORMAL,
+        tk.Label(input_frame, text=tr("notes_label", self.language), font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"], 
                 fg=THEMES[self.current_theme]["fg"]).pack(anchor="w", pady=(10, 5))
         
@@ -2859,14 +2855,14 @@ class FleetManagerImproved(ValidationMixin):
                 notes = notes_var.get() or "Ενημέρωση μετρητή"
                 
                 if not new_reading_str:
-                    messagebox.showerror("❌ Σφάλμα", "Παρακαλώ εισάγετε τη νέα μέτρηση!")
+                    messagebox.showerror(tr("general_error_title", self.language), tr("pump_enter_reading", self.language))
                     return
                 
                 new_reading = float(new_reading_str)
                 
                 if new_reading < current_reading:
-                    messagebox.showerror("❌ Σφάλμα", 
-                                       f"Η νέα μέτρηση ({new_reading:,.0f}) δεν μπορεί να είναι μικρότερη από την τρέχουσα ({current_reading:,.0f})!")
+                    messagebox.showerror(tr("general_error_title", self.language), 
+                                       tr("pump_lower_reading", self.language))
                     return
                 
                 liters_dispensed = new_reading - current_reading
@@ -2875,19 +2871,19 @@ class FleetManagerImproved(ValidationMixin):
                     # Update pump reading
                     if self.db.update_pump_reading(new_reading, liters_dispensed, notes=notes):
                         self._update_pump_display()
-                        messagebox.showinfo("✅ Επιτυχία", 
+                        messagebox.showinfo(tr("success_message_title", self.language), 
                                           f"Ο μετρητής ενημερώθηκε!\nΔιανομή: {liters_dispensed:,.1f}L")
                         dialog.destroy()
                     else:
-                        messagebox.showerror("❌ Σφάλμα", "Σφάλμα κατά την ενημέρωση!")
+                        messagebox.showerror(tr("general_error_title", self.language), tr("pump_update_error", self.language))
                 else:
-                    messagebox.showwarning("⚠️ Προειδοποίηση", "Δεν υπάρχει αλλαγή στη μέτρηση!")
+                    messagebox.showwarning(tr("warning_title", self.language), tr("pump_no_change", self.language))
                 
             except ValueError:
-                messagebox.showerror("❌ Σφάλμα", "Παρακαλώ εισάγετε έγκυρο αριθμό!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("pump_invalid_number", self.language))
             except Exception as e:
                 logging.error(f"Error updating pump reading: {e}")
-                messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την ενημέρωση: {str(e)}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την ενημέρωση: {str(e)}")
         
         # Buttons
         btn_frame = tk.Frame(main_frame, bg=THEMES[self.current_theme]["bg"])
@@ -2895,7 +2891,7 @@ class FleetManagerImproved(ValidationMixin):
         
         ModernButton(btn_frame, text="✅ Ενημέρωση", style="success", 
                     command=confirm_update).pack(side="left", padx=5)
-        ModernButton(btn_frame, text="❌ Ακύρωση", style="danger", 
+        ModernButton(btn_frame, text=tr("button_cancel", self.language), style="danger", 
                     command=dialog.destroy).pack(side="left", padx=5)
         
         # Enter key binding
@@ -2904,7 +2900,7 @@ class FleetManagerImproved(ValidationMixin):
     def _show_pump_history(self):
         """Show pump history"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("📋 Ιστορικό Αντλίας")
+        dialog.title(tr("pump_history_title", self.language))
         dialog.geometry("800x500")
         dialog.configure(bg=THEMES[self.current_theme]["bg"])
         
@@ -2917,7 +2913,7 @@ class FleetManagerImproved(ValidationMixin):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
         
         # Title
-        title_label = tk.Label(main_frame, text="📋 Ιστορικό Κινήσεων Αντλίας", 
+        title_label = tk.Label(main_frame, text=tr("pump_history_heading", self.language), 
                               font=FONT_TITLE, fg=THEMES[self.current_theme]["accent"],
                               bg=THEMES[self.current_theme]["bg"])
         title_label.pack(pady=(0, 20))
@@ -2930,12 +2926,12 @@ class FleetManagerImproved(ValidationMixin):
                            show="headings", height=15)
         
         # Configure columns
-        tree.heading("date", text="📅 Ημερομηνία")
-        tree.heading("reading", text="📊 Μέτρηση")
-        tree.heading("dispensed", text="⛽ Διανομή")
-        tree.heading("vehicle", text="🚗 Όχημα")
-        tree.heading("driver", text="👤 Οδηγός")
-        tree.heading("notes", text="📝 Σημειώσεις")
+        tree.heading("date", text=tr("history_date", self.language))
+        tree.heading("reading", text=tr("history_reading", self.language))
+        tree.heading("dispensed", text=tr("history_dispensed", self.language))
+        tree.heading("vehicle", text=tr("history_vehicle", self.language))
+        tree.heading("driver", text=tr("history_driver", self.language))
+        tree.heading("notes", text=tr("history_notes", self.language))
         
         tree.column("date", width=120, anchor="center")
         tree.column("reading", width=100, anchor="center")
@@ -2967,7 +2963,7 @@ class FleetManagerImproved(ValidationMixin):
         v_scrollbar.pack(side="right", fill="y")
         
         # Close button
-        ModernButton(main_frame, text="❌ Κλείσιμο", style="secondary", 
+        ModernButton(main_frame, text=tr("button_close", self.language), style="secondary", 
                     command=dialog.destroy).pack(pady=20)
 
     def _update_pump_display(self):
@@ -2979,7 +2975,7 @@ class FleetManagerImproved(ValidationMixin):
             )
         except Exception as e:
             logging.error(f"Error updating pump display: {e}")
-            self.pump_reading_label.config(text="⚠️ Σφάλμα φόρτωσης μέτρησης")
+            self.pump_reading_label.config(text=tr("pump_reading_error", self.language))
 
     def _load_fuel(self):
         """Load fuel records with cost information"""
@@ -3014,7 +3010,7 @@ class FleetManagerImproved(ValidationMixin):
                 
         except Exception as e:
             logging.error(f"Error loading fuel: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη φόρτωση καυσίμων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση καυσίμων: {str(e)}")
 
     def _load_fuel_combos(self):
         """Load drivers and vehicles into fuel comboboxes"""
@@ -3062,7 +3058,7 @@ class FleetManagerImproved(ValidationMixin):
                     continue
                 
                 # Format data for display
-                active_text = "✅ Ναι" if active else "❌ Όχι"
+                active_text = tr("dialog_yes", self.language) if active else tr("dialog_no", self.language)
                 
                 self.tree_purposes.insert("", "end", iid=purpose_id, values=(
                     name, description or "", category, active_text
@@ -3080,19 +3076,19 @@ class FleetManagerImproved(ValidationMixin):
             category = self.purpose_category_var.get()
             
             if not name:
-                messagebox.showwarning("Προειδοποίηση", "Παρακαλώ εισάγετε όνομα σκοπού")
+                messagebox.showwarning("Προειδοποίηση", tr("purpose_enter_name", self.language))
                 return
             
             # Add to database
             purpose_id = self.db.add_purpose(name, description, category)
             
             if purpose_id:
-                messagebox.showinfo("Επιτυχία", f"Ο σκοπός '{name}' προστέθηκε επιτυχώς")
+                messagebox.showinfo("Επιτυχία", tr("purpose_added", self.language))
                 self._clear_purpose_form()
                 self._load_purposes()
                 self._update_purpose_combos()  # Update comboboxes in other tabs
             else:
-                messagebox.showerror("Σφάλμα", f"Ο σκοπός '{name}' υπάρχει ήδη")
+                messagebox.showerror("Σφάλμα", tr("purpose_exists", self.language))
                 
         except Exception as e:
             logging.error(f"Error adding purpose: {e}")
@@ -3103,7 +3099,7 @@ class FleetManagerImproved(ValidationMixin):
         try:
             selected_items = self.tree_purposes.selection()
             if not selected_items:
-                messagebox.showwarning("Προειδοποίηση", "Παρακαλώ επιλέξτε έναν σκοπό για ενημέρωση")
+                messagebox.showwarning("Προειδοποίηση", tr("purpose_select_update", self.language))
                 return
             
             purpose_id = selected_items[0]
@@ -3112,17 +3108,17 @@ class FleetManagerImproved(ValidationMixin):
             category = self.purpose_category_var.get()
             
             if not name:
-                messagebox.showwarning("Προειδοποίηση", "Παρακαλώ εισάγετε όνομα σκοπού")
+                messagebox.showwarning("Προειδοποίηση", tr("purpose_enter_name", self.language))
                 return
             
             # Update in database
             if self.db.update_purpose(purpose_id, name=name, description=description, category=category):
-                messagebox.showinfo("Επιτυχία", f"Ο σκοπός '{name}' ενημερώθηκε επιτυχώς")
+                messagebox.showinfo("Επιτυχία", tr("purpose_updated", self.language))
                 self._clear_purpose_form()
                 self._load_purposes()
                 self._update_purpose_combos()  # Update comboboxes in other tabs
             else:
-                messagebox.showerror("Σφάλμα", "Σφάλμα κατά την ενημέρωση του σκοπού")
+                messagebox.showerror("Σφάλμα", tr("purpose_update_error", self.language))
                 
         except Exception as e:
             logging.error(f"Error updating purpose: {e}")
@@ -3133,21 +3129,21 @@ class FleetManagerImproved(ValidationMixin):
         try:
             selected_items = self.tree_purposes.selection()
             if not selected_items:
-                messagebox.showwarning("Προειδοποίηση", "Παρακαλώ επιλέξτε έναν σκοπό για απενεργοποίηση")
+                messagebox.showwarning("Προειδοποίηση", tr("purpose_select_deactivate", self.language))
                 return
             
             purpose_id = selected_items[0]
             purpose_data = self.tree_purposes.item(purpose_id)["values"]
             purpose_name = purpose_data[0]
             
-            if messagebox.askyesno("Επιβεβαίωση", f"Θέλετε να απενεργοποιήσετε τον σκοπό '{purpose_name}';"):
+            if messagebox.askyesno(tr("purpose_confirm_title", self.language), tr("purpose_confirm_deactivate", self.language)):
                 if self.db.delete_purpose(purpose_id):
-                    messagebox.showinfo("Επιτυχία", f"Ο σκοπός '{purpose_name}' απενεργοποιήθηκε επιτυχώς")
+                    messagebox.showinfo("Επιτυχία", tr("purpose_deactivated", self.language))
                     self._clear_purpose_form()
                     self._load_purposes()
                     self._update_purpose_combos()  # Update comboboxes in other tabs
                 else:
-                    messagebox.showerror("Σφάλμα", "Σφάλμα κατά την απενεργοποίηση του σκοπού")
+                    messagebox.showerror("Σφάλμα", tr("purpose_deactivate_error", self.language))
                     
         except Exception as e:
             logging.error(f"Error deleting purpose: {e}")
@@ -3158,7 +3154,7 @@ class FleetManagerImproved(ValidationMixin):
         try:
             selected_items = self.tree_purposes.selection()
             if not selected_items:
-                messagebox.showwarning("Προειδοποίηση", "Παρακαλώ επιλέξτε έναν σκοπό για επαναφορά")
+                messagebox.showwarning("Προειδοποίηση", tr("purpose_select_restore", self.language))
                 return
             
             purpose_id = selected_items[0]
@@ -3166,12 +3162,12 @@ class FleetManagerImproved(ValidationMixin):
             purpose_name = purpose_data[0]
             
             if self.db.restore_purpose(purpose_id):
-                messagebox.showinfo("Επιτυχία", f"Ο σκοπός '{purpose_name}' επαναφέρθηκε επιτυχώς")
+                messagebox.showinfo("Επιτυχία", tr("purpose_restored", self.language))
                 self._clear_purpose_form()
                 self._load_purposes()
                 self._update_purpose_combos()  # Update comboboxes in other tabs
             else:
-                messagebox.showerror("Σφάλμα", "Σφάλμα κατά την επαναφορά του σκοπού")
+                messagebox.showerror("Σφάλμα", tr("purpose_restore_error", self.language))
                 
         except Exception as e:
             logging.error(f"Error restoring purpose: {e}")
@@ -3247,16 +3243,16 @@ class FleetManagerImproved(ValidationMixin):
                     ORDER BY m.date DESC
                 """)
                 
-                headers = ["Ημερομηνία", "Οδηγός", "Όχημα", "Χλμ Αναχ.", "Χλμ Επιστρ.", 
-                          "Διαδρομή", "Σκοπός", "Σύνολο Χλμ", "Αρ. Κίνησης"]
+                headers = [tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("col_start_km_short", self.language), tr("col_end_km_short", self.language), 
+                          tr("col_route", self.language), tr("col_purpose", self.language), tr("report_total_km", self.language), tr("col_movement_number", self.language)]
                 data = self.db.cursor.fetchall()
                 
                 if export_to_csv(data, headers, filename):
-                    self.status_bar.set_status("Κινήσεις εξήχθησαν επιτυχώς")
+                    self.status_bar.set_status(tr("status_movements_exported", self.language))
                     
         except Exception as e:
             logging.error(f"Error exporting movements: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την εξαγωγή: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την εξαγωγή: {str(e)}")
 
     def _export_fuel_csv(self):
         """Export fuel to CSV"""
@@ -3276,15 +3272,15 @@ class FleetManagerImproved(ValidationMixin):
                     ORDER BY f.date DESC
                 """)
                 
-                headers = ["Ημερομηνία", "Οδηγός", "Όχημα", "Λίτρα", "Χιλιόμετρα", "Κόστος"]
+                headers = [tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("report_liters", self.language), tr("col_odometer", self.language), tr("report_cost", self.language)]
                 data = self.db.cursor.fetchall()
                 
                 if export_to_csv(data, headers, filename):
-                    self.status_bar.set_status("Καύσιμα εξήχθησαν επιτυχώς")
+                    self.status_bar.set_status(tr("status_fuel_exported", self.language))
                     
         except Exception as e:
             logging.error(f"Error exporting fuel: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την εξαγωγή: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την εξαγωγή: {str(e)}")
 
     def _export_monthly_report_csv(self):
         """Export comprehensive monthly report to CSV"""
@@ -3305,16 +3301,16 @@ class FleetManagerImproved(ValidationMixin):
                     writer = csv.writer(csvfile)
                     
                     # Header
-                    writer.writerow([f"ΜΗΝΙΑΙΑ ΑΝΑΦΟΡΑ - {month:02d}/{year}"])
+                    writer.writerow([tr("report_monthly_title", self.language)])
                     writer.writerow([f"Δημιουργήθηκε: {datetime.now().strftime('%d/%m/%Y %H:%M')}"])
                     writer.writerow([])
                     
                     # Individual vehicle data
-                    writer.writerow(["ΣΤΟΙΧΕΙΑ ΑΝΑ ΟΧΗΜΑ"])
+                    writer.writerow([tr("report_vehicle_data", self.language)])
                     writer.writerow([
-                        "Πινακίδα", "Μάρκα", "Τύπος", "Κινήσεις", "Σύνολο Χλμ", 
-                        "Ελάχιστα Χλμ", "Μέγιστα Χλμ", "Σύνολο Καυσίμων (L)", 
-                        "Ανεφοδιασμοί", "Μέσος Όρος/Ανεφοδιασμό", "Απόδοση (χλμ/L)"
+                        tr("report_plate", self.language), tr("report_brand", self.language), tr("report_type", self.language), tr("report_movements", self.language), tr("report_total_km", self.language), 
+                        tr("report_min_km", self.language), tr("report_max_km", self.language), tr("report_total_fuel", self.language), 
+                        tr("report_refills", self.language), tr("report_avg_refill", self.language), tr("report_efficiency", self.language)
                     ])
                     
                     total_km = 0
@@ -3342,24 +3338,24 @@ class FleetManagerImproved(ValidationMixin):
                     
                     # Summary
                     writer.writerow([])
-                    writer.writerow(["ΣΥΝΟΛΙΚΑ ΣΤΟΙΧΕΙΑ"])
-                    writer.writerow(["Συνολικές Κινήσεις", total_movements])
-                    writer.writerow(["Συνολικά Χιλιόμετρα", f"{total_km:.1f}"])
-                    writer.writerow(["Συνολικά Καύσιμα", f"{total_fuel:.1f}"])
+                    writer.writerow([tr("report_summary", self.language)])
+                    writer.writerow([tr("report_total_movements", self.language), total_movements])
+                    writer.writerow([tr("report_total_kilometers", self.language), f"{total_km:.1f}"])
+                    writer.writerow([tr("report_total_fuels", self.language), f"{total_fuel:.1f}"])
                     if total_fuel > 0:
-                        writer.writerow(["Μέση Απόδοση", f"{total_km/total_fuel:.2f} χλμ/L"])
+                        writer.writerow([tr("report_avg_efficiency", self.language), f"{total_km/total_fuel:.2f} χλμ/L"])
                 
-                messagebox.showinfo("✅ Επιτυχία", f"Η μηνιαία αναφορά εξήχθη σε: {filename}")
-                self.status_bar.set_status("Μηνιαία αναφορά εξήχθη επιτυχώς")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("monthly_excel_export_success", self.language))
+                self.status_bar.set_status(tr("status_monthly_exported", self.language))
                 
         except Exception as e:
             logging.error(f"Error exporting monthly report: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την εξαγωγή: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την εξαγωγή: {str(e)}")
 
     def _export_monthly_report_excel(self):
         """Export comprehensive monthly report to Excel"""
         if not EXCEL_AVAILABLE:
-            messagebox.showerror("❌ Σφάλμα", "Το Excel δεν είναι διαθέσιμο!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("export_excel_unavailable", self.language))
             return
         
         try:
@@ -3382,16 +3378,16 @@ class FleetManagerImproved(ValidationMixin):
                 ws.title = f"Αναφορά {month:02d}-{year}"
                 
                 # Header
-                ws.append([f"ΜΗΝΙΑΙΑ ΑΝΑΦΟΡΑ - {month:02d}/{year}"])
+                ws.append([tr("report_monthly_title", self.language)])
                 ws.append([f"Δημιουργήθηκε: {datetime.now().strftime('%d/%m/%Y %H:%M')}"])
                 ws.append([])
                 
                 # Individual vehicle data
-                ws.append(["ΣΤΟΙΧΕΙΑ ΑΝΑ ΟΧΗΜΑ"])
+                ws.append([tr("report_vehicle_data", self.language)])
                 ws.append([
-                    "Πινακίδα", "Μάρκα", "Τύπος", "Κινήσεις", "Σύνολο Χλμ", 
-                    "Ελάχιστα Χλμ", "Μέγιστα Χλμ", "Σύνολο Καυσίμων (L)", 
-                    "Ανεφοδιασμοί", "Μέσος Όρος/Ανεφοδιασμό", "Απόδοση (χλμ/L)"
+                    tr("report_plate", self.language), tr("report_brand", self.language), tr("report_type", self.language), tr("report_movements", self.language), tr("report_total_km", self.language), 
+                    tr("report_min_km", self.language), tr("report_max_km", self.language), tr("report_total_fuel", self.language), 
+                    tr("report_refills", self.language), tr("report_avg_refill", self.language), tr("report_efficiency", self.language)
                 ])
                 
                 total_km = 0
@@ -3419,25 +3415,25 @@ class FleetManagerImproved(ValidationMixin):
                 
                 # Summary
                 ws.append([])
-                ws.append(["ΣΥΝΟΛΙΚΑ ΣΤΟΙΧΕΙΑ"])
-                ws.append(["Συνολικές Κινήσεις", total_movements])
-                ws.append(["Συνολικά Χιλιόμετρα", total_km])
-                ws.append(["Συνολικά Καύσιμα", total_fuel])
+                ws.append([tr("report_summary", self.language)])
+                ws.append([tr("report_total_movements", self.language), total_movements])
+                ws.append([tr("report_total_kilometers", self.language), total_km])
+                ws.append([tr("report_total_fuels", self.language), total_fuel])
                 if total_fuel > 0:
-                    ws.append(["Μέση Απόδοση", f"{total_km/total_fuel:.2f} χλμ/L"])
+                    ws.append([tr("report_avg_efficiency", self.language), f"{total_km/total_fuel:.2f} χλμ/L"])
                 
                 wb.save(filename)
-                messagebox.showinfo("✅ Επιτυχία", f"Η μηνιαία αναφορά εξήχθη σε: {filename}")
-                self.status_bar.set_status("Μηνιαία αναφορά Excel εξήχθη επιτυχώς")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("monthly_excel_export_success", self.language))
+                self.status_bar.set_status(tr("status_monthly_excel_exported", self.language))
                 
         except Exception as e:
             logging.error(f"Error exporting monthly Excel report: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την εξαγωγή: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την εξαγωγή: {str(e)}")
 
     def _export_excel(self):
         """Export comprehensive data to Excel"""
         if not EXCEL_AVAILABLE:
-            messagebox.showerror("❌ Σφάλμα", "Το Excel δεν είναι διαθέσιμο!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("export_excel_unavailable", self.language))
             return
         
         try:
@@ -3454,8 +3450,8 @@ class FleetManagerImproved(ValidationMixin):
                 
                 # Movements sheet
                 ws1 = wb.active
-                ws1.title = "Κινήσεις"
-                ws1.append(["Ημερομηνία", "Οδηγός", "Όχημα", "Χλμ Αναχ.", "Χλμ Επιστρ.", "Διαδρομή", "Σκοπός", "Σύνολο Χλμ", "Αρ. Κίνησης"])
+                ws1.title = tr("report_movements", self.language)
+                ws1.append([tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("col_start_km_short", self.language), tr("col_end_km_short", self.language), tr("col_route", self.language), tr("col_purpose", self.language), tr("report_total_km", self.language), tr("col_movement_number", self.language)])
                 
                 self.db.cursor.execute("""
                     SELECT m.date, d.name || ' ' || d.surname, v.plate, 
@@ -3472,8 +3468,8 @@ class FleetManagerImproved(ValidationMixin):
                     ws1.append(row)
                 
                 # Fuel sheet
-                ws2 = wb.create_sheet("Καύσιμα")
-                ws2.append(["Ημερομηνία", "Οδηγός", "Όχημα", "Λίτρα", "Χιλιόμετρα", "Κόστος"])
+                ws2 = wb.create_sheet(tr("report_fuel_sheet", self.language))
+                ws2.append([tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("report_liters", self.language), tr("col_odometer", self.language), tr("report_cost", self.language)])
                 
                 self.db.cursor.execute("""
                     SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
@@ -3487,28 +3483,28 @@ class FleetManagerImproved(ValidationMixin):
                     ws2.append(row)
                 
                 # Vehicles sheet
-                ws3 = wb.create_sheet("Οχήματα")
-                ws3.append(["Πινακίδα", "Μάρκα", "Τύπος", "Σημειώσεις"])
+                ws3 = wb.create_sheet(tr("report_vehicles_sheet", self.language))
+                ws3.append([tr("report_plate", self.language), tr("report_brand", self.language), tr("report_type", self.language), tr("report_notes", self.language)])
                 
                 self.db.cursor.execute("SELECT plate, brand, vtype, purpose FROM vehicles ORDER BY plate")
                 for row in self.db.cursor.fetchall():
                     ws3.append(row)
                 
                 # Drivers sheet
-                ws4 = wb.create_sheet("Οδηγοί")
-                ws4.append(["Όνομα", "Επώνυμο", "Σημειώσεις"])
+                ws4 = wb.create_sheet(tr("report_drivers_sheet", self.language))
+                ws4.append([tr("field_first_name", self.language), tr("field_last_name", self.language), tr("report_notes", self.language)])
                 
                 self.db.cursor.execute("SELECT name, surname, notes FROM drivers ORDER BY name, surname")
                 for row in self.db.cursor.fetchall():
                     ws4.append(row)
                 
                 wb.save(filename)
-                messagebox.showinfo("✅ Επιτυχία", f"Τα δεδομένα εξήχθησαν σε: {filename}")
-                self.status_bar.set_status("Γενική αναφορά Excel εξήχθη επιτυχώς")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("general_excel_export_success", self.language))
+                self.status_bar.set_status(tr("status_excel_exported", self.language))
                 
         except Exception as e:
             logging.error(f"Error exporting Excel: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την εξαγωγή: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την εξαγωγή: {str(e)}")
 
     def _get_monthly_data(self, month, year):
         """Get comprehensive monthly data for vehicles"""
@@ -3707,14 +3703,14 @@ class FleetManagerImproved(ValidationMixin):
         )
 
         for col, text in [
-            ("date", "Ημερομηνία"),
-            ("driver", "Οδηγός"),
-            ("movement_num", "Αρ. Κίνησης"),
-            ("start_km", "Χλμ Αναχ."),
-            ("end_km", "Χλμ Επιστρ."),
-            ("total_km", "Σύνολο Χλμ"),
-            ("route", "Διαδρομή"),
-            ("purpose", "Σκοπός"),
+            ("date", tr("report_date", self.language)),
+            ("driver", tr("report_driver", self.language)),
+            ("movement_num", tr("col_movement_number", self.language)),
+            ("start_km", tr("col_start_km_short", self.language)),
+            ("end_km", tr("col_end_km_short", self.language)),
+            ("total_km", tr("report_total_km", self.language)),
+            ("route", tr("col_route", self.language)),
+            ("purpose", tr("col_purpose", self.language)),
         ]:
             tree.heading(col, text=text)
             tree.column(col, width=100, anchor="center")
@@ -3746,7 +3742,7 @@ class FleetManagerImproved(ValidationMixin):
                     row[1],
                     f"{row[2]:04d}" if row[2] > 0 else "---",
                     f"{row[3]:.0f}" if row[3] else "",
-                    f"{row[4]:.0f}" if row[4] else "Δεν επέστρεψε",
+                    f"{row[4]:.0f}" if row[4] else tr("not_returned", self.language),
                     f"{row[5]:.1f}" if row[5] > 0 else "",
                     row[6] or "",
                     row[7] or "",
@@ -3754,7 +3750,7 @@ class FleetManagerImproved(ValidationMixin):
                 tree.insert("", "end", values=formatted_row)
         except Exception as e:
             logging.error(f"Error loading vehicle history: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα στην ανάκτηση δεδομένων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα στην ανάκτηση δεδομένων: {str(e)}")
 
         stats_frame = tk.Frame(history_window, bg=THEMES[self.current_theme]["bg"])
         stats_frame.pack(fill="x", padx=10, pady=5)
@@ -3791,7 +3787,7 @@ class FleetManagerImproved(ValidationMixin):
             logging.error(f"Error calculating vehicle statistics: {e}")
             tk.Label(
                 stats_frame,
-                text="Σφάλμα στον υπολογισμό στατιστικών",
+                text=tr("stats_calc_error", self.language),
                 fg=THEMES[self.current_theme]["danger"],
                 bg=THEMES[self.current_theme]["bg"],
             ).pack()
@@ -3821,11 +3817,11 @@ class FleetManagerImproved(ValidationMixin):
         
         fuel_tree = ttk.Treeview(tree_frame, columns=("date", "driver", "liters", "mileage", "cost"), show="headings")
         
-        fuel_tree.heading("date", text="Ημερομηνία")
-        fuel_tree.heading("driver", text="Οδηγός")
-        fuel_tree.heading("liters", text="Λίτρα")
-        fuel_tree.heading("mileage", text="Χιλιόμετρα")
-        fuel_tree.heading("cost", text="Κόστος")
+        fuel_tree.heading("date", text=tr("report_date", self.language))
+        fuel_tree.heading("driver", text=tr("report_driver", self.language))
+        fuel_tree.heading("liters", text=tr("report_liters", self.language))
+        fuel_tree.heading("mileage", text=tr("col_odometer", self.language))
+        fuel_tree.heading("cost", text=tr("report_cost", self.language))
         
         for col in fuel_tree["columns"]:
             fuel_tree.column(col, width=150, anchor="center")
@@ -3870,7 +3866,7 @@ class FleetManagerImproved(ValidationMixin):
                     
         except Exception as e:
             logging.error(f"Error loading vehicle fuel history: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα στην ανάκτηση δεδομένων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα στην ανάκτηση δεδομένων: {str(e)}")
 
     def _show_vehicle_statistics(self):
         """Show comprehensive statistics for selected vehicle"""
@@ -3969,12 +3965,12 @@ class FleetManagerImproved(ValidationMixin):
             result = self.db.cursor.fetchone()
             
             if not result or not result[0]:
-                messagebox.showinfo("📷 Φωτογραφία", f"Δεν υπάρχει φωτογραφία για το όχημα {plate}")
+                messagebox.showinfo(tr("photo_window_title", self.language), tr("vehicle_photo_none", self.language))
                 return
             
             photo_path = result[0]
             if not os.path.exists(photo_path):
-                messagebox.showerror("❌ Σφάλμα", f"Η φωτογραφία δεν βρέθηκε στο δίσκο: {photo_path}")
+                messagebox.showerror(tr("general_error_title", self.language), tr("vehicle_photo_not_found", self.language))
                 return
             
             # Create photo viewer window
@@ -3996,18 +3992,18 @@ class FleetManagerImproved(ValidationMixin):
                 # Add vehicle info
                 info_label = tk.Label(
                     photo_window, 
-                    text=f"Όχημα: {plate}",
+                    text=tr("vehicle_photo_label", self.language),
                     font=FONT_NORMAL,
                     bg=THEMES[self.current_theme]["bg"],
                     fg=THEMES[self.current_theme]["fg"]
                 )
                 info_label.pack(pady=5)
             else:
-                messagebox.showinfo("📷 Φωτογραφία", f"Φωτογραφία οχήματος {plate}: {photo_path}")
+                messagebox.showinfo(tr("photo_window_title", self.language), tr("photo_vehicle_label", self.language))
                 
         except Exception as e:
             logging.error(f"Error viewing vehicle photo: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την προβολή φωτογραφίας: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την προβολή φωτογραφίας: {str(e)}")
 
     def _add_movement(self):
         """Add new movement with improved validation"""
@@ -4022,27 +4018,27 @@ class FleetManagerImproved(ValidationMixin):
             
             # Validate required fields
             required_fields = {
-                "Ημερομηνία": date,
-                "Οδηγός": driver,
-                "Όχημα": vehicle,
-                "Χιλιόμετρα Αναχώρησης": start_km,
-                "Σκοπός": purpose
+                tr("report_date", self.language): date,
+                tr("report_driver", self.language): driver,
+                tr("report_vehicle", self.language): vehicle,
+                tr("field_start_km", self.language): start_km,
+                tr("col_purpose", self.language): purpose
             }
             
             is_valid, error_msg = self.validate_required_fields(required_fields)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα Επικύρωσης", error_msg)
+                messagebox.showerror(tr("validation_error_title", self.language), error_msg)
                 return
             
             # Validate date format
             if not validate_date(date):
-                messagebox.showerror("❌ Σφάλμα", "Μη έγκυρη ημερομηνία! Χρησιμοποιήστε τη μορφή YYYY-MM-DD")
+                messagebox.showerror(tr("general_error_title", self.language), tr("invalid_date", self.language))
                 return
             
             # Validate kilometers
             is_valid, km_value = DataValidator.is_valid_km(start_km)
             if not is_valid:
-                messagebox.showerror("❌ Σφάλμα", km_value)
+                messagebox.showerror(tr("general_error_title", self.language), km_value)
                 return
             
             # Get IDs
@@ -4050,18 +4046,18 @@ class FleetManagerImproved(ValidationMixin):
             vehicle_id = self._get_vehicle_id(vehicle)
             
             if not driver_id:
-                messagebox.showerror("❌ Σφάλμα", "Μη έγκυρος οδηγός!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("invalid_driver", self.language))
                 return
             
             if not vehicle_id:
-                messagebox.showerror("❌ Σφάλμα", "Μη έγκυρο όχημα!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("invalid_vehicle", self.language))
                 return
             
             # Check if vehicle is already active
             if self._is_vehicle_active(vehicle_id):
                 if not ConfirmDialog(
                     self.root,
-                    "⚠️ Προειδοποίηση",
+                    tr("warning_title", self.language),
                     f"Το όχημα {vehicle} έχει ήδη ενεργή κίνηση!\nΘέλετε να συνεχίσετε;"
                 ).show():
                     return
@@ -4099,7 +4095,7 @@ class FleetManagerImproved(ValidationMixin):
             
         except Exception as e:
             logging.error(f"Error adding movement: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την καταχώρηση κίνησης:\n{str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την καταχώρηση κίνησης:\n{str(e)}")
 
     def _generate_and_print_movement_document(self, movement_number, date, driver, vehicle, start_km, route, purpose):
         """Generate and print movement document"""
@@ -4109,7 +4105,7 @@ class FleetManagerImproved(ValidationMixin):
             
             # Create organized folder structure for movements
             base_dir = os.getcwd()
-            movements_dir = os.path.join(base_dir, "Κινήσεις")
+            movements_dir = os.path.join(base_dir, "????????")
             
             # Extract year and month from date (format: YYYY-MM-DD)
             date_parts = date.split('-')
@@ -4131,7 +4127,7 @@ class FleetManagerImproved(ValidationMixin):
                 f.write(doc_content)
             
             # Show success message with file location
-            messagebox.showinfo("✅ Έγγραφο Δημιουργήθηκε", 
+            messagebox.showinfo(tr("movement_document_title", self.language), 
                                f"Το έγγραφο κίνησης αποθηκεύθηκε:\n{filepath}\n\n"
                                f"Το αρχείο θα ανοίξει για εκτύπωση.")
             
@@ -4152,7 +4148,7 @@ class FleetManagerImproved(ValidationMixin):
             
         except Exception as e:
             logging.error(f"Error generating movement document: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη δημιουργία εγγράφου:\n{str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη δημιουργία εγγράφου:\n{str(e)}")
 
     def _create_movement_document_content(self, movement_number, date, driver, vehicle, start_km, route, purpose):
         """Create the content for movement document"""
@@ -4174,8 +4170,8 @@ class FleetManagerImproved(ValidationMixin):
 👤 ΟΔΗΓΟΣ: {driver}
 🚗 ΟΧΗΜΑ: {vehicle}
 ️ ΧΙΛΙΟΜΕΤΡΑ ΑΝΑΧΩΡΗΣΗΣ: {start_km:,} χλμ
-🗺️ ΔΙΑΔΡΟΜΗ: {route or 'Δεν έχει καθοριστεί'}
- ΣΚΟΠΟΣ: {purpose or 'Δεν ορίστηκε'}
+🗺️ ΔΙΑΔΡΟΜΗ: {route or tr("movement_doc_undefined", self.language)}
+ ΣΚΟΠΟΣ: {purpose or tr("movement_doc_not_set", self.language)}
 
 ╔══════════════════════════════════════════════════════════════════════════════╗
 ║                              ΥΠΟΓΡΑΦΕΣ                                     ║
@@ -4240,18 +4236,17 @@ class FleetManagerImproved(ValidationMixin):
     def _browse_movement_documents(self):
         """Browse and view movement documents organized by year/month"""
         base_dir = os.getcwd()
-        movements_dir = os.path.join(base_dir, "Κινήσεις")
+        movements_dir = os.path.join(base_dir, "????????")
         
         # Check if movements directory exists
         if not os.path.exists(movements_dir):
-            messagebox.showinfo("📁 Φάκελος Κινήσεων", 
-                               "Δεν υπάρχουν ακόμη αποθηκευμένες κινήσεις.\n"
-                               "Ο φάκελος 'Κινήσεις' θα δημιουργηθεί όταν δημιουργήσετε την πρώτη κίνηση.")
+            messagebox.showinfo(tr("movement_folder_title", self.language),
+                               tr("no_saved_movements", self.language))
             return
         
         # Create browse window
         browse_window = tk.Toplevel(self.root)
-        browse_window.title("📁 Περιήγηση Κινήσεων")
+        browse_window.title(tr("movement_browse", self.language))
         browse_window.geometry("800x600")
         browse_window.configure(bg=THEMES[self.current_theme]["bg"])
         
@@ -4260,7 +4255,7 @@ class FleetManagerImproved(ValidationMixin):
         title_frame.pack(fill="x", padx=10, pady=5)
         tk.Label(
             title_frame,
-            text="📁 Περιήγηση Αποθηκευμένων Κινήσεων",
+            text=tr("movement_folder_heading", self.language),
             font=FONT_TITLE,
             fg=THEMES[self.current_theme]["accent"],
             bg=THEMES[self.current_theme]["bg"],
@@ -4271,9 +4266,9 @@ class FleetManagerImproved(ValidationMixin):
         tree_frame.pack(fill="both", expand=True, padx=10, pady=5)
         
         tree = ttk.Treeview(tree_frame, columns=("type", "count"), show="tree headings")
-        tree.heading("#0", text="Φάκελος/Αρχείο")
-        tree.heading("type", text="Τύπος")
-        tree.heading("count", text="Στοιχεία")
+        tree.heading("#0", text=tr("tree_folder_file", self.language))
+        tree.heading("type", text=tr("report_type", self.language))
+        tree.heading("count", text=tr("tree_items", self.language))
         
         tree.column("#0", width=400)
         tree.column("type", width=100, anchor="center")
@@ -4289,7 +4284,7 @@ class FleetManagerImproved(ValidationMixin):
         # Load folder structure
         try:
             # Root folder
-            root_id = tree.insert("", "end", text="📁 Κινήσεις", values=("Φάκελος", ""), open=True)
+            root_id = tree.insert("", "end", text=tr("tree_movements", self.language), values=(tr("tree_folder", self.language), ""), open=True)
             
             # Get years
             years = sorted([d for d in os.listdir(movements_dir) 
@@ -4302,7 +4297,7 @@ class FleetManagerImproved(ValidationMixin):
                                if os.path.isdir(os.path.join(year_path, d))])
                 
                 year_count = 0
-                year_id = tree.insert(root_id, "end", text=f"📅 {year}", values=("Έτος", ""), open=True)
+                year_id = tree.insert(root_id, "end", text=f"📅 {year}", values=(tr("tree_year", self.language), ""), open=True)
                 
                 for month in months:
                     month_path = os.path.join(year_path, month)
@@ -4322,7 +4317,7 @@ class FleetManagerImproved(ValidationMixin):
                     
                     month_id = tree.insert(year_id, "end", 
                                          text=f"📂 {month_name} ({month})", 
-                                         values=("Μήνας", f"{month_count} κινήσεις"))
+                                         values=(tr("report_months", self.language), f"{month_count} κινήσεις"))
                     
                     # Add files
                     for file in sorted(files):
@@ -4340,7 +4335,7 @@ class FleetManagerImproved(ValidationMixin):
             
         except Exception as e:
             logging.error(f"Error loading movement folders: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη φόρτωση φακέλων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση φακέλων: {str(e)}")
         
         # Double-click to open file
         def on_double_click(event):
@@ -4367,14 +4362,14 @@ class FleetManagerImproved(ValidationMixin):
         
         ModernButton(
             buttons_frame,
-            text="📂 Άνοιγμα Φακέλου Κινήσεων",
+            text=tr("open_movements_folder", self.language),
             style="info",
             command=lambda: os.startfile(movements_dir) if os.path.exists(movements_dir) else None
         ).pack(side="left", padx=5)
         
         ModernButton(
             buttons_frame,
-            text="❌ Κλείσιμο",
+            text=tr("button_close", self.language),
             style="secondary",
             command=browse_window.destroy
         ).pack(side="right", padx=5)
@@ -4430,21 +4425,26 @@ class FleetManagerImproved(ValidationMixin):
             """, (today,))
             
             for row in self.db.cursor.fetchall():
-                # Apply search filter
+                # row: id, mov_num, date, driver, plate, start_km, end_km, route, purpose, total_km
                 if completed_search:
                     searchable_text = f"{row[2]} {row[3]} {row[4]} {row[7]} {row[8]}".lower()
                     if completed_search not in searchable_text:
                         continue
-                
+
                 mov_num_display = f"{row[1]:04d}" if row[1] > 0 else "---"
-                display_values = (mov_num_display,) + row[2:]
+                start_km = row[5]
+                end_km = row[6]
+                route = row[7] or ""
+                total_km = row[9]
+                # show total clearly; keep purpose out of the main table per UI request
+                display_values = (mov_num_display, row[2], row[3], row[4], start_km, end_km, route, total_km)
                 self.tree_completed.insert("", "end", values=display_values, tags=(row[0],))
             
             self.status_bar.set_status("Κινήσεις ενημερώθηκαν")
             
         except Exception as e:
             logging.error(f"Error loading movements: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά τη φόρτωση κινήσεων: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση κινήσεων: {str(e)}")
     
     # Utility methods
     def _get_driver_id(self, driver_name):
@@ -4506,7 +4506,7 @@ class FleetManagerImproved(ValidationMixin):
             if 'progress' in locals():
                 progress.close()
             logging.error(f"Error refreshing data: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την ανανέωση: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την ανανέωση: {str(e)}")
     
     def _refresh_movement_combos(self):
         """Refresh movement combo boxes"""
@@ -4552,16 +4552,16 @@ class FleetManagerImproved(ValidationMixin):
             if level < TANK_MIN_LEVEL:
                 color = THEMES[self.current_theme]["danger"]
                 icon = "🔴"
-                status = "ΧΑΜΗΛΟ"
+                status = tr("tank_status_low", self.language)
             else:
                 color = THEMES[self.current_theme]["success"]
                 icon = "🟢"
-                status = "ΚΑΛΟ"
+                status = tr("tank_status_good", self.language)
             
             # Update status bar indicator if it exists
             if hasattr(self, 'tank_indicator'):
                 self.tank_indicator.config(
-                    text=f"{icon} Δεξαμενή: {level:.1f}L ({status})",
+                    text=tr("tank_indicator", self.language),
                     fg=color
                 )
             
@@ -4594,9 +4594,9 @@ class FleetManagerImproved(ValidationMixin):
         except Exception as e:
             logging.error(f"Error updating tank level: {e}")
             if hasattr(self, 'tank_indicator'):
-                self.tank_indicator.config(text="⛽ Σφάλμα δεξαμενής", fg="red")
+                self.tank_indicator.config(text=tr("tank_error_label", self.language), fg="red")
             if hasattr(self, 'tank_level_label'):
-                self.tank_level_label.config(text="⚠️ Σφάλμα φόρτωσης δεδομένων", fg="red")
+                self.tank_level_label.config(text=tr("tank_load_error_label", self.language), fg="red")
             if hasattr(self, 'tank_progress'):
                 self.tank_progress['value'] = 0
     
@@ -4605,40 +4605,41 @@ class FleetManagerImproved(ValidationMixin):
         """Change application theme"""
         try:
             if theme_name not in THEMES:
-                self.status_bar.set_status(f"Άγνωστο θέμα: {theme_name}", "error")
+                self.status_bar.set_status(f"Unknown theme: {theme_name}")
                 return
-                
+
             self.current_theme = theme_name
             theme = THEMES[theme_name]
-            
-            # Save theme preference
+
             from config import save_user_setting
             save_user_setting("theme", theme_name)
-            
-            # Update root window
-            self.root.configure(bg=theme["bg"])
-            
-            # Update all widgets recursively
+
+            self._apply_modern_theme()
             self._update_widget_theme(self.root, theme)
-            
-            # Update menu bar to reflect new theme
             self._create_menu_bar()
-            
+
+            if hasattr(self, "status_bar"):
+                self.status_bar.configure(bg=theme.get("frame_bg", theme["bg"]),
+                                          highlightbackground=theme.get("border", theme["bg"]))
+                for w in (getattr(self.status_bar, "status_label", None), getattr(self.status_bar, "time_label", None)):
+                    if w:
+                        w.configure(bg=theme.get("frame_bg", theme["bg"]), fg=theme.get("text_muted", theme["fg"]))
+            if hasattr(self, "tank_indicator"):
+                self.tank_indicator.configure(bg=theme["bg"], fg=theme.get("text_muted", theme["fg"]))
+
             theme_names = {
-                "light": "Φωτεινό",
-                "dark": "Σκοτεινό", 
-                "blue": "Μπλε",
-                "green": "Πράσινο",
-                "purple": "Μωβ"
+                "light": tr("theme_name_light", self.language),
+                "dark": tr("theme_name_dark", self.language),
+                "blue": tr("theme_name_blue", self.language),
+                "green": tr("theme_name_green", self.language),
+                "purple": tr("theme_name_purple", self.language),
             }
-            
-            self.status_bar.set_status(f"Θέμα άλλαξε σε: {theme_names.get(theme_name, theme_name)}")
+            self.status_bar.set_status(tr("theme_changed").format(theme_name=theme_names.get(theme_name, theme_name)))
             log_user_action("Theme changed", theme_name)
-            
         except Exception as e:
             logging.error(f"Error changing theme: {e}")
-            self.status_bar.set_status("Σφάλμα αλλαγής θέματος", "error")
-    
+            self.status_bar.set_status(tr("theme_change_error"))
+
     def _update_widget_theme(self, widget, theme):
         """Recursively update widget themes"""
         try:
@@ -4675,13 +4676,13 @@ class FleetManagerImproved(ValidationMixin):
             
             if backup_path:
                 if self.db.backup_database(backup_path):
-                    messagebox.showinfo("✅ Επιτυχία", f"Backup δημιουργήθηκε επιτυχώς:\n{backup_path}")
-                    self.status_bar.set_status("Backup ολοκληρώθηκε")
+                    messagebox.showinfo(tr("success_message_title", self.language), tr("backup_success", self.language))
+                    self.status_bar.set_status(tr("backup_done", self.language))
                 else:
-                    messagebox.showerror("❌ Σφάλμα", "Αποτυχία δημιουργίας backup!")
+                    messagebox.showerror(tr("general_error_title", self.language), tr("backup_failure", self.language))
         except Exception as e:
             logging.error(f"Backup error: {e}")
-            messagebox.showerror("❌ Σφάλμα", f"Σφάλμα backup: {str(e)}")
+            messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα backup: {str(e)}")
     
     def _show_system_stats(self):
         """Show comprehensive system statistics"""
@@ -4696,58 +4697,75 @@ class FleetManagerImproved(ValidationMixin):
     def _show_help(self):
         """Show help dialog"""
         help_text = """
-🚗 ΟΔΗΓΙΕΣ ΧΡΗΣΗΣ ΣΥΣΤΗΜΑΤΟΣ ΔΙΑΧΕΙΡΙΣΗΣ ΣΤΟΛΟΥ
+ΟΔΗΓΙΕΣ ΧΡΗΣΗΣ / USER GUIDE
+===========================
 
-📋 ΒΑΣΙΚΕΣ ΛΕΙΤΟΥΡΓΙΕΣ:
-• Κινήσεις: Δημιουργία και παρακολούθηση κινήσεων οχημάτων
-• Οχήματα: Διαχείριση στόλου οχημάτων
-• Οδηγοί: Διαχείριση προσωπικού οδηγών
-• Καύσιμα: Παρακολούθηση κατανάλωσης καυσίμων
-• Αναφορές: Εξαγωγή δεδομένων και στατιστικών
+ΒΑΣΙΚΕΣ ΛΕΙΤΟΥΡΓΙΕΣ / MAIN FEATURES
+- Κινήσεις (Movements): Καταχώρηση & παρακολούθηση κινήσεων οχημάτων / Record and track vehicle movements.
+- Οχήματα (Vehicles): Διαχείριση στόλου / Manage fleet vehicles.
+- Οδηγοί (Drivers): Διαχείριση οδηγών / Manage drivers.
+- Αναλυτικά Οδηγών (Driver Analytics): Στατιστικά ανά οδηγό / Per-driver statistics.
+- Καύσιμα (Fuel): Καταχώρηση καυσίμων & δεξαμενή / Fuel entries and tank tracking.
+- Σκοποί (Purposes): Διαχείριση σκοπών κίνησης / Manage movement purposes.
+- Αναφορές (Reports): Εξαγωγές και στατιστικά / Exports and statistics.
 
-⌨️ ΣΥΝΤΟΜΕΥΣΕΙΣ ΠΛΗΚΤΡΟΛΟΓΙΟΥ:
-• F5: Ανανέωση δεδομένων
-• Ctrl+S: Backup βάσης δεδομένων
-• Ctrl+Q: Έξοδος από την εφαρμογή
+ΠΩΣ ΓΙΝΕΤΑΙ ΚΙΝΗΣΗ / HOW TO RECORD A MOVEMENT
+1) Επιλέξτε Ημερομηνία, Οδηγό, Όχημα, Χλμ Αναχώρησης, Διαδρομή, Σκοπό.
+   Select Date, Driver, Vehicle, Start km, Route, Purpose.
+2) Πατήστε "Έκδοση Κίνησης" / Click "Submit Movement".
+3) Για επιστροφή: διπλό κλικ στην ενεργή κίνηση και καταχωρήστε Χλμ Επιστροφής.
+   For return: double-click active movement and enter End km.
 
-💡 ΣΥΜΒΟΥΛΕΣ:
-• Χρησιμοποιήστε τη λειτουργία αναζήτησης για γρήγορη εύρεση
-• Κάντε τακτικά backup της βάσης δεδομένων
-• Ελέγχετε το επίπεδο της δεξαμενής καυσίμων
-        """
-        
+ΣΥΝΤΟΜΕΥΣΕΙΣ / SHORTCUTS
+- F5: Ανανέωση / Refresh
+- Ctrl+S: Backup βάσης / DB backup
+- Ctrl+Q: Έξοδος / Exit
+- Ctrl+T: Επόμενο θέμα / Next theme
+
+ΓΛΩΣΣΑ / LANGUAGE
+- Μενού Προβολή > Γλώσσα / View > Language (Greek/English).
+- Η επιλογή αποθηκεύεται· για πλήρη εφαρμογή κάντε επανεκκίνηση.
+- Selection is saved; restart the app for full UI application.
+
+ΣΗΜΕΙΩΣΗ / NOTE
+- Τα δεδομένα που καταχωρεί ο χρήστης (ονόματα, πινακίδες, διαδρομές) μένουν όπως εισήχθησαν.
+- User-entered data (names, plates, routes) remains as entered.
+"""
         help_window = tk.Toplevel(self.root)
-        help_window.title("📖 Οδηγίες Χρήσης")
-        help_window.geometry("600x500")
-        
+        help_window.title(tr("help_title", self.language))
+        help_window.geometry("760x620")
         text_widget = tk.Text(help_window, font=FONT_NORMAL, wrap=tk.WORD, padx=20, pady=20)
         text_widget.pack(fill="both", expand=True)
         text_widget.insert(tk.END, help_text)
         text_widget.config(state=tk.DISABLED)
-    
+
     def _show_about(self):
         """Show about dialog"""
         about_text = f"""
-🚗 Σύστημα Διαχείρισης Στόλου
-Έκδοση 2.0 - Βελτιωμένη
+{tr("app_title", self.language)}
 
-Δημιουργήθηκε για τη διαχείριση στόλου οχημάτων
-με σύγχρονη διεπαφή και βελτιωμένες λειτουργίες.
+Ελληνικά:
+- Εφαρμογή desktop για διαχείριση στόλου οχημάτων (κινήσεις, οδηγοί, οχήματα, καύσιμα, αναφορές).
+- Αποθήκευση σε τοπική βάση SQLite.
+- Δίγλωσση διεπαφή: Ελληνικά / English (από μενού Προβολή > Γλώσσα).
 
-📅 Ημερομηνία: {datetime.now().strftime('%d/%m/%Y')}
-🐍 Python Version: {sys.version.split()[0]}
-💾 Βάση Δεδομένων: SQLite3
+English:
+- Desktop app for fleet management (movements, drivers, vehicles, fuel, reports).
+- Data stored in local SQLite database.
+- Bilingual UI: Greek / English (View > Language menu).
 
-© 2024 Fleet Management System
-        """
-        
-        messagebox.showinfo("ℹ️ Σχετικά με την Εφαρμογή", about_text)
-    
+Version: 2.0
+Date: {datetime.now().strftime('%d/%m/%Y')}
+Python: {sys.version.split()[0]}
+Database: SQLite3
+"""
+        messagebox.showinfo(tr("about_title", self.language), about_text)
+
     def _edit_movement_return(self, event):
         """Edit movement return with improved UX"""
         selection = self.tree_active.selection()
         if not selection:
-            messagebox.showerror("❌ Σφάλμα", "Παρακαλώ επιλέξτε κίνηση!")
+            messagebox.showerror(tr("general_error_title", self.language), tr("movement_select", self.language))
             return
 
         item = selection[0]
@@ -4759,7 +4777,7 @@ class FleetManagerImproved(ValidationMixin):
         def submit():
             end_km = entry_end_km.get().strip()
             if not end_km.isdigit() or int(end_km) < int(start_km):
-                messagebox.showerror("❌ Σφάλμα", "Τα χλμ επιστροφής πρέπει να είναι αριθμός και >= χλμ αναχώρησης!")
+                messagebox.showerror(tr("general_error_title", self.language), tr("movement_return_validation", self.language))
                 return
             try:
                 self.db.cursor.execute(
@@ -4770,12 +4788,12 @@ class FleetManagerImproved(ValidationMixin):
                 top.destroy()
                 self._load_movements()
                 self.status_bar.set_status(f"Η κίνηση {movement_num} έκλεισε επιτυχώς.")
-                messagebox.showinfo("✅ Επιτυχία", "Η κίνηση έκλεισε επιτυχώς!")
+                messagebox.showinfo(tr("success_message_title", self.language), tr("movement_close_success", self.language))
             except Exception as e:
-                messagebox.showerror("❌ Σφάλμα", f"Σφάλμα κατά την ενημέρωση: {str(e)}")
+                messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά την ενημέρωση: {str(e)}")
 
         top = tk.Toplevel(self.root)
-        top.title("Κλείσιμο Κίνησης")
+        top.title(tr("close_movement_title", self.language))
         top.geometry("300x180")
         top.configure(bg=THEMES[self.current_theme]["bg"])
         top.grab_set()
@@ -4786,7 +4804,7 @@ class FleetManagerImproved(ValidationMixin):
         
         # Title label
         title_label = tk.Label(top, 
-                              text=f"📝 Κλείσιμο Κίνησης #{movement_num}", 
+                              text=tr("close_movement_heading", self.language).format(movement_num=movement_num), 
                               font=FONT_SUBTITLE,
                               bg=THEMES[self.current_theme]["bg"],
                               fg=THEMES[self.current_theme]["accent"])
@@ -4794,14 +4812,14 @@ class FleetManagerImproved(ValidationMixin):
         
         # Start km info
         tk.Label(top, 
-                text=f"🛣️ Χλμ Αναχώρησης: {start_km}", 
+                text=tr("departure_km", self.language).format(start_km=start_km), 
                 font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"],
                 fg=THEMES[self.current_theme]["fg"]).pack(padx=10, pady=(2, 2))
         
         # End km input
         tk.Label(top, 
-                text="🏁 Χλμ Επιστροφής:", 
+                text=tr("return_km", self.language), 
                 font=FONT_NORMAL,
                 bg=THEMES[self.current_theme]["bg"],
                 fg=THEMES[self.current_theme]["fg"]).pack(padx=10, pady=(2, 2))
@@ -4819,7 +4837,7 @@ class FleetManagerImproved(ValidationMixin):
         
         # Add tooltip
         if hasattr(self, 'tooltip_manager'):
-            self.tooltip_manager.add_tooltip(entry_end_km, "Πληκτρολογήστε τα χιλιόμετρα επιστροφής και πατήστε Enter")
+            self.tooltip_manager.add_tooltip(entry_end_km, tr("analytics_tooltip_return", self.language))
         
         # Bind Enter key to submit
         entry_end_km.bind('<Return>', lambda event: submit())
@@ -4830,13 +4848,13 @@ class FleetManagerImproved(ValidationMixin):
         buttons_frame.pack(fill="x", padx=10, pady=(0, 10))
         
         btn_submit = ModernButton(buttons_frame, 
-                                 text="✅ Καταχώρηση", 
+                                 text=tr("movement_submit", self.language), 
                                  style="success", 
                                  command=submit)
         btn_submit.pack(side="left", padx=(0, 5))
         
         btn_cancel = ModernButton(buttons_frame, 
-                                 text="❌ Ακύρωση", 
+                                 text=tr("button_cancel", self.language), 
                                  style="secondary", 
                                  command=top.destroy)
         btn_cancel.pack(side="right", padx=(5, 0))
@@ -4877,7 +4895,7 @@ class FleetManagerImproved(ValidationMixin):
             # Get analytics data
             analytics = self.db.get_driver_analytics(driver_id, start_date, end_date)
             if not analytics:
-                messagebox.showinfo("Πληροφορία", "Δεν βρέθηκαν δεδομένα για τον επιλεγμένο οδηγό")
+                messagebox.showinfo("Πληροφορία", tr("analytics_no_driver_data", self.language))
                 return
             
             # Display analytics
@@ -4926,14 +4944,14 @@ class FleetManagerImproved(ValidationMixin):
                                  f"{analytics['total_fuel_cost']:.2f} €", 1, 1)
         
         # Row 3
-        self._create_metric_label(metrics_frame, "📊 Μέση Κατανάλωση", 
+        self._create_metric_label(metrics_frame, tr("analytics_avg_consumption", self.language), 
                                  f"{analytics['avg_consumption_km_per_liter']:.2f} km/L", 2, 0)
         self._create_metric_label(metrics_frame, "💸 Κόστος/km", 
                                  f"{analytics['avg_cost_per_km']:.3f} €/km", 2, 1)
         
         # Most used vehicles
         if analytics['most_used_vehicles']:
-            vehicles_frame = tk.LabelFrame(summary_content, text="🚙 Πιο Συχνά Χρησιμοποιούμενα Οχήματα", 
+            vehicles_frame = tk.LabelFrame(summary_content, text=tr("analytics_most_used", self.language), 
                                           font=FONT_SUBTITLE, bg=THEMES[self.current_theme]["frame_bg"],
                                           fg=THEMES[self.current_theme]["accent"])
             vehicles_frame.pack(fill="x", padx=10, pady=10)
@@ -4946,7 +4964,7 @@ class FleetManagerImproved(ValidationMixin):
         
         # Monthly breakdown
         if analytics['monthly_breakdown']:
-            monthly_frame = tk.LabelFrame(summary_content, text="📅 Μηνιαία Στοιχεία", 
+            monthly_frame = tk.LabelFrame(summary_content, text=tr("analytics_monthly", self.language), 
                                          font=FONT_SUBTITLE, bg=THEMES[self.current_theme]["frame_bg"],
                                          fg=THEMES[self.current_theme]["accent"])
             monthly_frame.pack(fill="x", padx=10, pady=10)
@@ -4955,13 +4973,13 @@ class FleetManagerImproved(ValidationMixin):
             headers_frame = tk.Frame(monthly_frame, bg=THEMES[self.current_theme]["frame_bg"])
             headers_frame.pack(fill="x", padx=10, pady=5)
             
-            tk.Label(headers_frame, text="Μήνας", font=FONT_NORMAL, width=10,
+            tk.Label(headers_frame, text=tr("report_months", self.language), font=FONT_NORMAL, width=10,
                     bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=0)
-            tk.Label(headers_frame, text="Κινήσεις", font=FONT_NORMAL, width=10,
+            tk.Label(headers_frame, text=tr("report_movements", self.language), font=FONT_NORMAL, width=10,
                     bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=1)
-            tk.Label(headers_frame, text="Χιλιόμετρα", font=FONT_NORMAL, width=12,
+            tk.Label(headers_frame, text=tr("col_odometer", self.language), font=FONT_NORMAL, width=12,
                     bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=2)
-            tk.Label(headers_frame, text="Καύσιμα (L)", font=FONT_NORMAL, width=12,
+            tk.Label(headers_frame, text=tr("movement_month_fuel", self.language), font=FONT_NORMAL, width=12,
                     bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=3)
             
             # Data rows
@@ -5024,11 +5042,11 @@ class FleetManagerImproved(ValidationMixin):
         headers_frame = tk.Frame(purpose_frame, bg=THEMES[self.current_theme]["frame_bg"])
         headers_frame.pack(fill="x", padx=10, pady=5)
         
-        tk.Label(headers_frame, text="Σκοπός", font=FONT_NORMAL, width=20,
+        tk.Label(headers_frame, text=tr("col_purpose", self.language), font=FONT_NORMAL, width=20,
                 bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=0)
-        tk.Label(headers_frame, text="Κινήσεις", font=FONT_NORMAL, width=10,
+        tk.Label(headers_frame, text=tr("report_movements", self.language), font=FONT_NORMAL, width=10,
                 bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=1)
-        tk.Label(headers_frame, text="Χιλιόμετρα", font=FONT_NORMAL, width=12,
+        tk.Label(headers_frame, text=tr("col_odometer", self.language), font=FONT_NORMAL, width=12,
                 bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=2)
         tk.Label(headers_frame, text="Ποσοστό", font=FONT_NORMAL, width=10,
                 bg=THEMES[self.current_theme]["frame_bg"], fg=THEMES[self.current_theme]["fg"]).grid(row=0, column=3)
@@ -5062,7 +5080,7 @@ class FleetManagerImproved(ValidationMixin):
             # Get summary data
             summary = self.db.get_all_drivers_summary(start_date, end_date)
             if not summary:
-                messagebox.showinfo("Πληροφορία", "Δεν βρέθηκαν δεδομένα")
+                messagebox.showinfo("Πληροφορία", tr("analytics_no_data", self.language))
                 return
             
             # Display in comparison tab
@@ -5093,7 +5111,7 @@ class FleetManagerImproved(ValidationMixin):
         canvas.create_window((0, 0), window=content_frame, anchor="nw")
         
         # Title
-        title_label = tk.Label(content_frame, text="👥 Σύγκριση Όλων των Οδηγών", 
+        title_label = tk.Label(content_frame, text=tr("driver_comparison_title", self.language), 
                               font=FONT_SUBTITLE, bg=THEMES[self.current_theme]["frame_bg"],
                               fg=THEMES[self.current_theme]["accent"])
         title_label.pack(pady=10)
@@ -5102,7 +5120,7 @@ class FleetManagerImproved(ValidationMixin):
         headers_frame = tk.Frame(content_frame, bg=THEMES[self.current_theme]["frame_bg"])
         headers_frame.pack(fill="x", padx=10, pady=5)
         
-        headers = ["Όνομα", "Κινήσεις", "Χιλιόμετρα", "Καύσιμα (L)", "Κόστος (€)", "Κατανάλωση"]
+        headers = [tr("field_first_name", self.language), tr("report_movements", self.language), tr("col_odometer", self.language), tr("movement_month_fuel", self.language), tr("field_cost", self.language), tr("field_consumption", self.language)]
         widths = [20, 10, 12, 12, 12, 12]
         
         for i, (header, width) in enumerate(zip(headers, widths)):

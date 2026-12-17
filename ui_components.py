@@ -51,14 +51,16 @@ class ModernFrame(tk.Frame):
     
     def __init__(self, parent, theme="light", **kwargs):
         self.theme = theme
-        theme_colors = THEMES[theme]
+        theme_colors = THEMES.get(theme, THEMES["light"])
         
         default_style = {
             "bg": theme_colors["frame_bg"],
             "relief": "flat",
-            "borderwidth": 1,
-            "highlightbackground": theme_colors["border"],
-            "highlightthickness": 1
+            "borderwidth": 0,
+            "highlightbackground": theme_colors.get("border", "#DCE3EA"),
+            "highlightthickness": 1,
+            "padx": 12,
+            "pady": 12
         }
         
         default_style.update(kwargs)
@@ -67,14 +69,16 @@ class ModernFrame(tk.Frame):
 class SearchableCombobox(ttk.Frame):
     """Enhanced combobox with live search and better UX"""
     
-    def __init__(self, parent, values=None, font=None, width=None, placeholder="", **kwargs):
+    def __init__(self, parent, values=None, font=None, width=None, placeholder="", theme=None, **kwargs):
         super().__init__(parent, **kwargs)
         
+        self.theme = THEMES.get(theme, THEMES["light"])
         self.values = values or []
         self.filtered_values = self.values[:]
         self.selected_value = ""
         self.placeholder = placeholder
         self.var = tk.StringVar()
+        self.configure(style="Card.TFrame")
         
         # Create entry widget
         self.entry = tk.Entry(
@@ -83,20 +87,24 @@ class SearchableCombobox(ttk.Frame):
             font=font or FONT_NORMAL, 
             width=width,
             relief="flat", 
-            borderwidth=1, 
+            borderwidth=0, 
             highlightthickness=1,
-            highlightbackground="#dee2e6", 
-            highlightcolor="#007bff"
+            highlightbackground=self.theme.get("border", "#DCE3EA"), 
+            highlightcolor=self.theme.get("accent", "#2563EB"),
+            bg=self.theme.get("entry_bg", "#FFFFFF"),
+            fg=self.theme.get("fg", "#1F2937"),
+            insertbackground=self.theme.get("fg", "#1F2937")
         )
-        self.entry.pack(fill="x", expand=True)
+        self.entry.pack(fill="x", expand=True, ipady=6, ipadx=6)
         
         # Create dropdown listbox
         self.listbox_frame = tk.Frame(
             self, 
             relief="flat", 
-            borderwidth=1,
-            highlightbackground="#dee2e6", 
-            highlightthickness=1
+            borderwidth=0,
+            highlightbackground=self.theme.get("border", "#DCE3EA"), 
+            highlightthickness=1,
+            bg=self.theme.get("frame_bg", "#FFFFFF")
         )
         
         self.listbox = tk.Listbox(
@@ -105,10 +113,11 @@ class SearchableCombobox(ttk.Frame):
             font=font or FONT_NORMAL,
             relief="flat", 
             borderwidth=0, 
-            selectbackground="#007bff",
-            selectforeground="#ffffff", 
-            bg="#ffffff", 
-            fg="#212529"
+            selectbackground=self.theme.get("select_bg", "#2563EB"),
+            selectforeground=self.theme.get("select_fg", "#FFFFFF"), 
+            bg=self.theme.get("entry_bg", "#FFFFFF"), 
+            fg=self.theme.get("fg", "#1F2937"),
+            activestyle="none"
         )
         
         scrollbar = ttk.Scrollbar(self.listbox_frame, orient="vertical", command=self.listbox.yview)
@@ -125,7 +134,7 @@ class SearchableCombobox(ttk.Frame):
             self._set_placeholder()
         
         # Bind events
-        self.var.trace("w", self.on_text_change)
+        self.var.trace_add("write", self.on_text_change)
         self.entry.bind("<KeyPress>", self.on_key_press)
         self.entry.bind("<FocusIn>", self.on_focus_in)
         self.entry.bind("<FocusOut>", self.on_focus_out)
@@ -137,14 +146,14 @@ class SearchableCombobox(ttk.Frame):
     def _set_placeholder(self):
         """Set placeholder text"""
         if not self.var.get():
-            self.entry.configure(fg="gray")
+            self.entry.configure(fg=self.theme.get("text_muted", "#6B7280"))
             self.var.set(self.placeholder)
     
     def _clear_placeholder(self):
         """Clear placeholder text"""
         if self.var.get() == self.placeholder:
             self.var.set("")
-            self.entry.configure(fg="black")
+            self.entry.configure(fg=self.theme.get("fg", "#1F2937"))
     
     def set_values(self, values):
         """Update available values"""
@@ -247,7 +256,13 @@ class SearchableCombobox(ttk.Frame):
 class StatusBar(tk.Frame):
     """Status bar for showing application status"""
     
-    def __init__(self, parent, **kwargs):
+    def __init__(self, parent, theme="light", **kwargs):
+        self.theme_name = theme
+        self.theme = THEMES.get(theme, THEMES["light"])
+        kwargs.setdefault("bg", self.theme.get("frame_bg", "#FFFFFF"))
+        kwargs.setdefault("highlightthickness", 1)
+        kwargs.setdefault("highlightbackground", self.theme.get("border", "#DCE3EA"))
+        kwargs.setdefault("bd", 0)
         super().__init__(parent, **kwargs)
         
         self.status_var = tk.StringVar()
@@ -257,10 +272,13 @@ class StatusBar(tk.Frame):
         self.status_label = tk.Label(
             self, 
             textvariable=self.status_var,
-            relief="sunken",
+            relief="flat",
             anchor="w",
-            font=("Arial", 9),
-            padx=10
+            font=("Segoe UI", 9),
+            padx=12,
+            pady=6,
+            bg=self.theme.get("frame_bg", "#FFFFFF"),
+            fg=self.theme.get("text_muted", "#6B7280")
         )
         self.status_label.pack(side="left", fill="x", expand=True)
         
@@ -269,10 +287,13 @@ class StatusBar(tk.Frame):
         self.time_label = tk.Label(
             self,
             textvariable=self.time_var,
-            relief="sunken",
+            relief="flat",
             anchor="e",
-            font=("Arial", 9),
-            padx=10
+            font=("Segoe UI", 9),
+            padx=12,
+            pady=6,
+            bg=self.theme.get("frame_bg", "#FFFFFF"),
+            fg=self.theme.get("text_muted", "#6B7280")
         )
         self.time_label.pack(side="right")
         

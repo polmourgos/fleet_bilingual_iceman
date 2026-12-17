@@ -1,9 +1,24 @@
 """Validated request/response schemas for the first LAN domain API."""
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+import re
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+def _validate_iso_date(value: str | None) -> str | None:
+    if value is None:
+        return value
+    if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+        raise ValueError("date must use YYYY-MM-DD format")
+    try:
+        date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError("date must use YYYY-MM-DD format") from exc
+    return value
 
 
 class VehicleCreate(StrictModel):
@@ -23,7 +38,7 @@ class VehicleCreate(StrictModel):
 
 
 class VehicleUpdate(StrictModel):
-    plate: str = Field(default=None, min_length=1, max_length=30)
+    plate: str | None = Field(default=None, min_length=1, max_length=30)
     brand: str | None = Field(default=None, max_length=100)
     vtype: str | None = Field(default=None, max_length=100)
     purpose: str | None = Field(default=None, max_length=500)
@@ -31,7 +46,7 @@ class VehicleUpdate(StrictModel):
 
     @field_validator("plate")
     @classmethod
-    def clean_plate(cls, value):
+    def clean_plate(cls, value: str | None) -> str | None:
         if value is None:
             return value
         value = value.strip().upper()
@@ -47,7 +62,7 @@ class DriverCreate(StrictModel):
 
     @field_validator("name", "surname")
     @classmethod
-    def clean_required_names(cls, value):
+    def clean_required_names(cls, value: str) -> str:
         value = value.strip()
         if not value:
             raise ValueError("name and surname cannot be blank")
@@ -55,13 +70,13 @@ class DriverCreate(StrictModel):
 
 
 class DriverUpdate(StrictModel):
-    name: str = Field(default=None, min_length=1, max_length=100)
-    surname: str = Field(default=None, min_length=1, max_length=100)
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    surname: str | None = Field(default=None, min_length=1, max_length=100)
     notes: str | None = Field(default=None, max_length=2000)
 
     @field_validator("name", "surname")
     @classmethod
-    def clean_optional_names(cls, value):
+    def clean_optional_names(cls, value: str | None) -> str | None:
         if value is None:
             return value
         value = value.strip()
@@ -73,53 +88,28 @@ class DriverUpdate(StrictModel):
 class MovementCreate(StrictModel):
     vehicle_id: int = Field(gt=0)
     driver_id: int = Field(gt=0)
-    date: str = Field(min_length=8, max_length=30)
+    date: str
     start_km: int = Field(ge=0)
     end_km: int | None = Field(default=None, ge=0)
     route: str | None = Field(default=None, max_length=1000)
     purpose: str | None = Field(default=None, max_length=500)
 
-    @field_validator("date")
-    @classmethod
-    def validate_date(cls, value):
-        from datetime import date
-        import re
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-            raise ValueError("date must use YYYY-MM-DD format")
-        try:
-            date.fromisoformat(value)
-        except ValueError as exc:
-            raise ValueError("date must use YYYY-MM-DD format") from exc
-        return value
+    _date = field_validator("date")(_validate_iso_date)
 
-    @field_validator("end_km")
-    @classmethod
-    def validate_end_km(cls, value, info):
-        start = info.data.get("start_km")
-        if value is not None and start is not None and value < start:
+    @model_validator(mode="after")
+    def validate_kilometers(self):
+        if self.end_km is not None and self.end_km < self.start_km:
             raise ValueError("end_km must be greater than or equal to start_km")
-        return value
+        return self
 
 
 class MovementUpdate(StrictModel):
-    vehicle_id: int = Field(default=None, gt=0)
-    driver_id: int = Field(default=None, gt=0)
-    date: str = Field(default=None, min_length=8, max_length=30)
-    start_km: int = Field(default=None, ge=0)
+    vehicle_id: int | None = Field(default=None, gt=0)
+    driver_id: int | None = Field(default=None, gt=0)
+    date: str | None = None
+    start_km: int | None = Field(default=None, ge=0)
     end_km: int | None = Field(default=None, ge=0)
     route: str | None = Field(default=None, max_length=1000)
     purpose: str | None = Field(default=None, max_length=500)
 
-    @field_validator("date")
-    @classmethod
-    def validate_optional_date(cls, value):
-        if value is not None:
-            from datetime import date
-            import re
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-                raise ValueError("date must use YYYY-MM-DD format")
-            try:
-                date.fromisoformat(value)
-            except ValueError as exc:
-                raise ValueError("date must use YYYY-MM-DD format") from exc
-        return value
+    _date = field_validator("date")(_validate_iso_date)

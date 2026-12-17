@@ -1,83 +1,253 @@
-# Fleet Manager / ??????? ??????????? ?????? (v2.0)
+# 🚗 Σύστημα Διαχείρισης Στόλου - Fleet Management System v2.0
 
-Bilingual desktop app (Greek/English) for managing a small vehicle fleet.  
-???????? desktop ???????? (????????/English) ??? ?????????? ?????? ????????.
+> **Προηγμένο σύστημα διαχείρισης στόλου οχημάτων με σύγχρονη διεπαφή και ολοκληρωμένες λειτουργίες**
 
-## Quick Start / ??????? ????????
-- Requirements / ??????????: Python 3.7+ (Tkinter included), Windows recommended.
-- Run / ????????:
-  ```bash
-  python fleet_manager_improved.py
-  ```
-- Database / ????: local SQLite file `fleet.db` (created/used automatically).
-- Optional / ???????????: `pip install -r requirements.txt` (Pillow, openpyxl, pandas).
+## 📋 Περιεχόμενα
+- [Επισκόπηση](#-επισκόπηση)
+- [Βασικές Λειτουργίες](#-βασικές-λειτουργίες)
+- [Νέες Δυνατότητες v2.0](#-νέες-δυνατότητες-v20)
+- [Εγκατάσταση](#-εγκατάσταση)
+- [Χρήση του Συστήματος](#-χρήση-του-συστήματος)
+- [Δομή Αρχείων](#-δομή-αρχείων)
+- [Τεχνικές Λεπτομέρειες](#-τεχνικές-λεπτομέρειες)
+- [Αντιμετώπιση Προβλημάτων](#-αντιμετώπιση-προβλημάτων)
 
-## Language / ??????
-- In app: **View > Language / ??????? > ??????** ? Greek / English.
-- The choice is saved in `user_settings.json`. **Restart the app** for full UI application.
-- User-entered data (names, plates, routes, notes) is never auto-translated.
-- ???? ????????: **??????? > ??????** ? ???????? / English. ?????????? ???????? ??? ???????????? ??? ????? ????????.
+## 🎯 Επισκόπηση
 
-## What the Program Does / ?? ????? ?? ?????????
+Το **Fleet Management System v2.0** είναι μια ολοκληρωμένη εφαρμογή διαχείρισης στόλου οχημάτων που προσφέρει:
 
-### 1) Movements / ???????? ????????
-- Record a vehicle movement: Date, Driver, Vehicle, Start km, Route, Purpose.
-- ????????? ???????: ??????????, ??????, ?????, ??? ??????????, ????????, ??????.
-- Active movements (not returned) and completed movements list.
-- ??????? ???????? (????? ?????????) ??? ????? ?????????????.
-- On return, enter End km; app calculates total distance.
-- ???? ????????? ???????????? ??? ?????????? ??? ???????????? ??????.
+- **Διαχείριση Οχημάτων** με φωτογραφίες και πλήρη στοιχεία
+- **Διαχείριση Οδηγών** με αναλυτικό αρχείο προσωπικών στοιχείων
+- **Καταγραφή Κινήσεων** με πλήρη παρακολούθηση διαδρομών
+- **Διαχείριση Καυσίμων** με έλεγχο δεξαμενής και αντλίας
+- **Διαχείριση Σκοπών** με προσαρμόσιμες κατηγορίες
+- **Αναλυτικές Αναφορές** και στατιστικά
+- **Σύγχρονη διεπαφή** με responsive design
 
-### 2) Vehicles / ???????
-- Add/edit vehicles (plate, brand, type, purpose, photo).
-- ????????/??????????? ???????? (????????, ?????, ?????, ??????, ??????????).
+## 🚀 Βασικές Λειτουργίες
 
-### 3) Drivers / ??????
-- Add/edit drivers and notes.
-- ????????/??????????? ?????? ??? ??????????.
+### 1. 🚗 Διαχείριση Κινήσεων Οχημάτων
+- Καταγραφή νέων κινήσεων με αυτόματη αρίθμηση
+- Παρακολούθηση διαδρομών και χιλιομέτρων
+- Επιλογή οδηγού και οχήματος με αναζήτηση
+- Καθορισμός σκοπού κίνησης
+- Ιστορικό και στατιστικά κινήσεων
 
-### 4) Driver Analytics / ????????? ??????
-- Per-driver statistics and summaries.
-- ?????????? ??? ?????? ??? ?????.
+### 2. 🚙 Διαχείριση Οχημάτων
+- Καταχώρηση οχημάτων με πλήρη στοιχεία
+- Φωτογραφίες οχημάτων με drag & drop
+- Κατηγοριοποίηση ανά τύπο και σκοπό
+- Αναζήτηση και φιλτράρισμα
+- Στατιστικά χρήσης ανά όχημα
 
-### 5) Fuel / ???????
-- Fuel entries (liters, mileage, cost, pump) and tank level tracking.
-- ???????????? ???????? (?????, ??????????, ??????, ??????) ??? ????????????? ?????????.
+### 3. 👤 Διαχείριση Οδηγών
+- Αρχείο οδηγών με προσωπικά στοιχεία
+- Παρακολούθηση δραστηριότητας οδηγών
+- Στατιστικά κινήσεων ανά οδηγό
+- Σημειώσεις και παρατηρήσεις
 
-### 6) Purposes / ??????
-- Manage movement purposes (add/activate/deactivate).
-- ?????????? ?????? ??????? (????????/????????????/??????????????).
+### 4. ⛽ Διαχείριση Καυσίμων
+- Καταγραφή ανεφοδιασμού καυσίμων
+- Παρακολούθηση κατανάλωσης ανά όχημα
+- Διαχείριση δεξαμενής (χωρητικότητα 10,000L)
+- Παρακολούθηση αντλίας με μετρητή
+- Υπολογισμός κόστους και στατιστικά
 
-### 7) Reports / ???????? & ??????????
-- View/export reports and statistics (CSV/Excel when available).
-- ???????/??????? ???????? ??? ??????????? (CSV/Excel ???? ????? ?????????).
+### 5. 🎯 Διαχείριση Σκοπών
+- Προσαρμόσιμοι σκοποί κινήσεων
+- Κατηγοριοποίηση σκοπών
+- Δυναμική προσθήκη νέων σκοπών
+- Ενεργοποίηση/απενεργοποίηση σκοπών
 
-## Usage Flow / ??? ??????
-1. Add drivers and vehicles first. / ????? ??????????? ??????? ??? ???????.
-2. (Optional) Define purposes. / (???????????) ?????? ???????.
-3. Create a movement from the Movements tab. / ???????????? ?????? ??? ??? ??????? ????????.
-4. When vehicle returns, complete the movement with End km. / ???? ??????????, ??????????? ?? ??? ??????????.
-5. Record fuel and review reports. / ??????????? ??????? ??? ????? ????????.
+### 6. 📊 Αναφορές & Στατιστικά
+- Λεπτομερείς αναφορές ανά περίοδο
+- Στατιστικά κατανάλωσης καυσίμων
+- Αναλύσεις χρήσης οχημάτων
+- Εξαγωγή σε CSV format
 
-## Shortcuts / ????????????
-- `F5`: Refresh data / ???????? ?????????
-- `Ctrl+S`: Backup database / Backup ?????
-- `Ctrl+Q`: Exit / ??????
-- `Ctrl+T`: Next theme / ??????? ????
-- `F11`: Fullscreen / ?????? ?????
+## ✨ Νέες Δυνατότητες v2.0
 
-## Files / ??????
-- `fleet_manager_improved.py` ? main app / ????? ????????
-- `config.py` ? settings & themes / ????????? & ??????
-- `database.py` ? SQLite data layer / ??????? ?????
-- `ui_components.py` ? reusable UI components / UI components
-- `utils.py` ? helpers/validation / ?????????
-- `i18n.py` ? language strings / ???????????
-- `fleet.db` ? SQLite database / ???? ?????????
-- `user_settings.json` ? saved user settings (theme/language)
+### 🔧 Διεπαφή & Εμπειρία Χρήστη
+- **Responsive Layout**: Αυτόματη προσαρμογή σε όλα τα μεγέθη οθόνης
+- **Two-Column Design**: Βέλτιστη αξιοποίηση χώρου σε όλες τις καρτέλες
+- **Smart Window Management**: Πλήρης οθόνη, maximize, resize με drag
+- **Modern UI Components**: Σύγχρονα buttons, frames με hover effects
+- **Live Search**: Άμεση αναζήτηση με autocomplete
+- **Status Bar**: Πληροφορίες κατάστασης σε πραγματικό χρόνο
 
-## Notes for Reviewers / ?????????? ??? ??????????
-- This is a local desktop tool (Tkinter + SQLite), no server required.
-- Bilingual UI is being rolled out via the i18n layer; some legacy screens/labels may still appear primarily in one language until migrated.
-- No user data is deleted by language switching.
-- ?? project ????? local desktop (Tkinter + SQLite). ? ????????? ???????????? ???????? ???? i18n? ????????? ?????? ?????? ?????? ?? ??? ????? ?????????? ?????? ?????.
+### 🛠️ Τεχνικές Βελτιώσεις
+- **Modular Architecture**: Διαχωρισμός σε modules (database.py, ui_components.py, utils.py)
+- **Enhanced Database**: Νέοι πίνακες, indexes, optimized queries
+- **Pump Management**: Ολοκληρωμένη διαχείριση αντλίας καυσίμων
+- **Purpose Management**: Δυναμική διαχείριση σκοπών κινήσεων
+- **Error Handling**: Βελτιωμένος χειρισμός σφαλμάτων και logging
+- **Validation**: Comprehensive validation για όλα τα πεδία
+
+### ⌨️ Keyboard Shortcuts
+- **F5**: Ανανέωση δεδομένων
+- **Ctrl+S**: Backup βάσης δεδομένων
+- **Ctrl+Q**: Έξοδος
+- **F11**: Πλήρης οθόνη (fullscreen)
+- **Alt+Enter**: Toggle maximize
+- **Ctrl+0**: Επαναφορά μεγέθους παραθύρου
+
+### 📱 Multi-Monitor Support
+- Σωστή συμπεριφορά σε πολλαπλές οθόνες
+- Αυτόματη προσαρμογή σε διαφορετικές αναλύσεις
+- Window management για όλα τα περιβάλλοντα
+
+## 🔧 Εγκατάσταση
+
+### Απαιτήσεις Συστήματος
+- **Python 3.7+**
+- **Windows 10/11** (προτείνεται)
+- **4GB RAM** (ελάχιστο)
+- **500MB** ελεύθερος χώρος δίσκου
+
+### Βασική Εγκατάσταση
+```bash
+# Κλωνοποίηση ή λήψη του project
+git clone [repository-url]
+cd fleet-management-system
+
+# Εκτέλεση εφαρμογής (χρησιμοποιεί built-in βιβλιοθήκες)
+python fleet_manager_improved.py
+```
+
+### Πλήρης Εγκατάσταση (προτείνεται)
+```bash
+# Εγκατάσταση προαιρετικών βιβλιοθηκών για επιπλέον λειτουργίες
+pip install -r requirements.txt
+
+# Εκτέλεση εφαρμογής
+python fleet_manager_improved.py
+```
+
+### Προαιρετικές Βιβλιοθήκες
+- **Pillow**: Διαχείριση φωτογραφιών οχημάτων
+- **openpyxl**: Εξαγωγή σε Excel format
+- **pandas**: Προχωρημένη ανάλυση δεδομένων
+- **python-dateutil**: Βελτιωμένος χειρισμός ημερομηνιών
+
+## 📘 Χρήση του Συστήματος
+
+### Πρώτη Εκκίνηση
+1. **Εκτελέστε** την εφαρμογή: `python fleet_manager_improved.py`
+2. **Εισάγετε** τον κωδικό πρόσβασης (προεπιλογή: `admin123`)
+3. **Εξερευνήστε** τις καρτέλες για να γνωρίσετε το σύστημα
+
+### Βασική Ροή Εργασίας
+1. **Καταχωρήστε Οδηγούς**: Καρτέλα "Διαχείριση Οδηγών"
+2. **Καταχωρήστε Οχήματα**: Καρτέλα "Διαχείριση Οχημάτων"
+3. **Προσθέστε Σκοπούς**: Καρτέλα "Διαχείριση Σκοπών" (προαιρετικό)
+4. **Καταγράψτε Κινήσεις**: Καρτέλα "Κινήσεις Οχημάτων"
+5. **Καταγράψτε Καύσιμα**: Καρτέλα "Διαχείριση Καυσίμων"
+6. **Δείτε Αναφορές**: Καρτέλα "Αναφορές & Στατιστικά"
+
+### Συμβουλές Χρήσης
+- **Χρησιμοποιήστε** τη λειτουργία αναζήτησης για γρήγορη εύρεση
+- **Διπλό κλικ** σε στοιχεία λίστας για επεξεργασία
+- **Κάντε backup** τακτικά με Ctrl+S
+- **Χρησιμοποιήστε** τα keyboard shortcuts για ταχύτερη εργασία
+
+## 📁 Δομή Αρχείων
+
+```
+fleet-management-system/
+├── 📄 fleet_manager_improved.py    # Κύρια εφαρμογή
+├── 📄 config.py                   # Ρυθμίσεις συστήματος
+├── 📄 database.py                 # Διαχείριση βάσης δεδομένων
+├── 📄 ui_components.py            # Custom UI components
+├── 📄 utils.py                    # Βοηθητικές συναρτήσεις
+├── 📄 requirements.txt            # Απαιτούμενες βιβλιοθήκες
+├── 📄 README.md                   # Αυτό το αρχείο
+├── 📄 fleet.db                    # Βάση δεδομένων SQLite
+├── 📄 fleet_manager.log           # Αρχείο log
+├── 📂 images/                     # Φωτογραφίες οχημάτων
+├── � Κινήσεις/                   # Εκτυπωμένες κινήσεις (μελλοντικά)
+└── 📂 __pycache__/               # Python cache files
+```
+
+## 🔧 Τεχνικές Λεπτομέρειες
+
+### Βάση Δεδομένων
+- **SQLite** database με optimized schema
+- **Foreign keys** για δεδομένα integrity
+- **Indexes** για βελτιωμένη απόδοση
+- **Automatic migrations** για schema updates
+
+### Πίνακες Βάσης
+- `vehicles`: Στοιχεία οχημάτων
+- `drivers`: Στοιχεία οδηγών
+- `movements`: Καταγραφή κινήσεων
+- `fuel`: Καταγραφή καυσίμων
+- `tank`: Κατάσταση δεξαμενής
+- `pump`: Μετρήσεις αντλίας
+- `purposes`: Σκοποί κινήσεων
+- `system_settings`: Ρυθμίσεις συστήματος
+
+### Αρχιτεκτονική
+- **MVC Pattern**: Διαχωρισμός logic, UI, data
+- **Event-driven**: Async event handling
+- **Modular Design**: Επεκτάσιμη αρχιτεκτονική
+- **Error Recovery**: Robust error handling
+
+### Ασφάλεια
+- **Input validation** σε όλα τα πεδία
+- **SQL injection protection**
+- **Backup functionality** με compression
+- **Audit logging** για όλες τις ενέργειες
+
+## 🎯 Μελλοντικές Δυνατότητες
+
+### 📋 Σχεδιασμένες Βελτιώσεις
+- **PDF Reports**: Εκτύπωση αναφορών σε PDF
+- **Movement Tickets**: Εκτύπωση εισιτηρίων κίνησης με logo
+- **Advanced Analytics**: Προχωρημένα στατιστικά και γραφήματα
+- **Multi-user Support**: Υποστήριξη πολλών χρηστών
+- **Cloud Sync**: Συγχρονισμός με cloud storage
+- **Mobile App**: Εφαρμογή για κινητά
+
+### 🎫 Εκτύπωση Κινήσεων (Επόμενη Φάση)
+Το επόμενο βήμα θα είναι η δημιουργία συστήματος εκτύπωσης εισιτηρίων κίνησης:
+- **Template-based**: Προσαρμόσιμα templates με logo εταιρίας
+- **PDF Generation**: Αυτόματη δημιουργία PDF αρχείων
+- **Dynamic Content**: Αυτόματη συμπλήρωση στοιχείων (όνομα, προορισμός, ώρα)
+- **Print Management**: Διαχείριση εκτυπώσεων και αρχειοθέτηση
+
+## 🐛 Αντιμετώπιση Προβλημάτων
+
+### Συχνά Προβλήματα
+1. **Πρόβλημα εκκίνησης**: Ελέγξτε αν υπάρχει το Python 3.7+
+2. **Database errors**: Ελέγξτε δικαιώματα στον φάκελο
+3. **UI issues**: Δοκιμάστε διαφορετικό DPI scaling
+4. **Performance**: Κλείστε άλλες εφαρμογές για περισσότερη μνήμη
+
+### Logging & Debugging
+- **Log αρχείο**: `fleet_manager.log`
+- **Debug mode**: Ενεργοποιήστε verbose logging
+- **Error reporting**: Αποθήκευση stack traces
+
+### Backup & Recovery
+- **Automatic backup**: Κάθε εβδομάδα
+- **Manual backup**: Ctrl+S ή μέσω μενού
+- **Database recovery**: Επαναφορά από backup αρχείο
+
+## 📞 Υποστήριξη
+
+### Πληροφορίες Συστήματος
+- **Έκδοση**: v2.0
+- **Python Version**: 3.7+
+- **Database**: SQLite 3
+- **UI Framework**: Tkinter
+
+### Χρήσιμα Links
+- 📋 [Bug Reports]: Ελέγξτε τα logs πριν αναφέρετε προβλήματα
+- 💡 [Feature Requests]: Προτάσεις για νέες λειτουργίες
+- 📖 [Documentation]: Πρόσθετη τεκμηρίωση
+
+---
+
+**🚀 Fleet Management System v2.0** - Επαγγελματικό σύστημα διαχείρισης στόλου με σύγχρονη αρχιτεκτονική και φιλική διεπαφή.
+
+*Αναπτύχθηκε με έμφαση στη χρηστικότητα, την αξιοπιστία και την επεκτασιμότητα.*

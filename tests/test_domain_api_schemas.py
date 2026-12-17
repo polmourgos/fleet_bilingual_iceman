@@ -31,6 +31,33 @@ def test_movement_rejects_end_before_start():
         MovementCreate(vehicle_id=1, driver_id=1, date="2026-12-17", start_km=100, end_km=99)
 
 
+def test_patch_schemas_allow_omitted_fields():
+    from server.schemas import VehicleUpdate, DriverUpdate, MovementUpdate
+    assert VehicleUpdate().model_dump(exclude_unset=True) == {}
+    assert DriverUpdate().model_dump(exclude_unset=True) == {}
+    assert MovementUpdate().model_dump(exclude_unset=True) == {}
+
+
+def test_patch_schemas_preserve_explicit_nulls():
+    from server.schemas import VehicleUpdate, DriverUpdate, MovementUpdate
+    assert VehicleUpdate(brand=None).model_dump(exclude_unset=True) == {"brand": None}
+    assert DriverUpdate(notes=None).model_dump(exclude_unset=True) == {"notes": None}
+    assert MovementUpdate(end_km=None).model_dump(exclude_unset=True) == {"end_km": None}
+
+
+@pytest.mark.parametrize("value", ["17-12-2026", "2026-02-30", "2026/12/17", ""])
+def test_movement_rejects_invalid_date(value):
+    from server.schemas import MovementCreate
+    with pytest.raises(ValidationError):
+        MovementCreate(vehicle_id=1, driver_id=1, date=value, start_km=0)
+
+
+def test_movement_update_rejects_invalid_date():
+    from server.schemas import MovementUpdate
+    with pytest.raises(ValidationError):
+        MovementUpdate(date="2026-02-30")
+
+
 def test_role_policy_viewer_is_read_only():
     from fastapi import HTTPException
     from server.main import require_roles
@@ -40,3 +67,60 @@ def test_role_policy_viewer_is_read_only():
     assert exc.value.status_code == 403
     check_read = require_roles("admin", "operator", "viewer")
     assert check_read(user={"role": "viewer"})["role"] == "viewer"
+
+
+def test_movement_update_service_locks_row_before_validation(monkeypatch):
+    from server import services
+
+    calls = []
+
+    class FakeResult:
+        def __init__(self, row=None, rowcount=1):
+            self.row = row
+            self.rowcount = rowcount
+        def fetchone(self):
+            return self.row
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def execute(self, query, params=()):
+            calls.append((query, params))
+            if "SELECT * FROM movements" in query:
+                return FakeResult({
+                    "id": 8, "vehicle_id": 1, "driver_id": 2, "start_km": 100,
+                    "end_km": 150, "date": "2026-12-17", "route": None, "purpose": None,
+                })
+            if "SELECT id FROM vehicles" in query or "SELECT id FROM drivers" in query:
+                return FakeResult({"id": params[0]})
+            if "UPDATE movements SET" in query:
+                return FakeResult({"id": 8, "start_km": 120, "end_km": 150})
+            return FakeResult(rowcount=1)
+
+    monkeypatch.setattr(services, "connect", lambda: FakeConnection())
+    row, error = services.update_movement(8, {"start_km": 120})
+    assert error is None
+    assert row["start_km"] == 120
+    assert "FOR UPDATE" in calls[0][0]
+    assert any("UPDATE app_metadata" in query for query, _ in calls)
+
+
+def test_movement_update_rejects_invalid_combined_kilometers(monkeypatch):
+    from server import services
+
+    class FakeResult:
+        def fetchone(self):
+            return {"id": 8, "vehicle_id": 1, "driver_id": 2, "start_km": 100,
+                    "end_km": 150, "date": "2026-12-17", "route": None, "purpose": None}
+
+    class FakeConnection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=()): return FakeResult()
+
+    monkeypatch.setattr(services, "connect", lambda: FakeConnection())
+    row, error = services.update_movement(8, {"start_km": 160})
+    assert row is None
+    assert error == "invalid_kilometers"

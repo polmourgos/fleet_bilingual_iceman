@@ -23,7 +23,7 @@ class VehicleCreate(StrictModel):
 
 
 class VehicleUpdate(StrictModel):
-    plate: str | None = Field(default=None, min_length=1, max_length=30)
+    plate: str = Field(default=None, min_length=1, max_length=30)
     brand: str | None = Field(default=None, max_length=100)
     vtype: str | None = Field(default=None, max_length=100)
     purpose: str | None = Field(default=None, max_length=500)
@@ -55,8 +55,8 @@ class DriverCreate(StrictModel):
 
 
 class DriverUpdate(StrictModel):
-    name: str | None = Field(default=None, min_length=1, max_length=100)
-    surname: str | None = Field(default=None, min_length=1, max_length=100)
+    name: str = Field(default=None, min_length=1, max_length=100)
+    surname: str = Field(default=None, min_length=1, max_length=100)
     notes: str | None = Field(default=None, max_length=2000)
 
     @field_validator("name", "surname")
@@ -83,6 +83,9 @@ class MovementCreate(StrictModel):
     @classmethod
     def validate_date(cls, value):
         from datetime import date
+        import re
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError("date must use YYYY-MM-DD format")
         try:
             date.fromisoformat(value)
         except ValueError as exc:
@@ -99,10 +102,10 @@ class MovementCreate(StrictModel):
 
 
 class MovementUpdate(StrictModel):
-    vehicle_id: int | None = Field(default=None, gt=0)
-    driver_id: int | None = Field(default=None, gt=0)
-    date: str | None = Field(default=None, min_length=8, max_length=30)
-    start_km: int | None = Field(default=None, ge=0)
+    vehicle_id: int = Field(default=None, gt=0)
+    driver_id: int = Field(default=None, gt=0)
+    date: str = Field(default=None, min_length=8, max_length=30)
+    start_km: int = Field(default=None, ge=0)
     end_km: int | None = Field(default=None, ge=0)
     route: str | None = Field(default=None, max_length=1000)
     purpose: str | None = Field(default=None, max_length=500)
@@ -112,6 +115,9 @@ class MovementUpdate(StrictModel):
     def validate_optional_date(cls, value):
         if value is not None:
             from datetime import date
+            import re
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                raise ValueError("date must use YYYY-MM-DD format")
             try:
                 date.fromisoformat(value)
             except ValueError as exc:

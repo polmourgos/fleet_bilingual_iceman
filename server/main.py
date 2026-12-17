@@ -1,11 +1,14 @@
-"""FastAPI entry point for the LAN edition's initial authentication/sync service."""
-from fastapi import FastAPI, Depends, HTTPException, status
+"""FastAPI entry point for the LAN edition."""
+from fastapi import FastAPI, Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
+from psycopg import IntegrityError
 from .db import connect
 from .security import create_access_token, decode_access_token, verify_password
+from . import services
+from .schemas import VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate
 
-app = FastAPI(title="Fleet Manager LAN API", version="0.1.0")
+app = FastAPI(title="Fleet Manager LAN API", version="0.2.0")
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -58,12 +61,124 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
     return user
 
 
+def require_roles(*roles):
+    def dependency(user=Depends(current_user)):
+        if user["role"] not in roles:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+    return dependency
+
+
+READ_ROLES = ("admin", "operator", "viewer")
+WRITE_ROLES = ("admin", "operator")
+
+
 @app.get("/api/v1/sync/version")
 def sync_version(user=Depends(current_user)):
     with connect() as conn:
-        row = conn.execute(
-            "SELECT value FROM app_metadata WHERE key = %s", ("data_version",)
-        ).fetchone()
+        row = conn.execute("SELECT value FROM app_metadata WHERE key = %s", ("data_version",)).fetchone()
     if row is None:
         raise HTTPException(status_code=503, detail="Server metadata is not initialized")
     return {"version": row["value"]}
+
+
+def _get_or_404(table: str, record_id: int):
+    row = services.get_record(table, record_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return row
+
+
+def _handle_integrity_error():
+    raise HTTPException(status_code=409, detail="The record conflicts with existing data or references")
+
+
+@app.get("/api/v1/vehicles")
+def list_vehicles(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return services.list_records("vehicles", limit)
+
+
+@app.get("/api/v1/vehicles/{record_id}")
+def get_vehicle(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _get_or_404("vehicles", record_id)
+
+
+@app.post("/api/v1/vehicles", status_code=201)
+def create_vehicle(payload: VehicleCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    try:
+        return services.create_record("vehicles", payload.model_dump())
+    except IntegrityError:
+        _handle_integrity_error()
+
+
+@app.patch("/api/v1/vehicles/{record_id}")
+def update_vehicle(record_id: int, payload: VehicleUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    try:
+        row = services.update_record("vehicles", record_id, payload.model_dump(exclude_unset=True))
+    except IntegrityError:
+        _handle_integrity_error()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return row
+
+
+@app.get("/api/v1/drivers")
+def list_drivers(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return services.list_records("drivers", limit)
+
+
+@app.get("/api/v1/drivers/{record_id}")
+def get_driver(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _get_or_404("drivers", record_id)
+
+
+@app.post("/api/v1/drivers", status_code=201)
+def create_driver(payload: DriverCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    try:
+        return services.create_record("drivers", payload.model_dump())
+    except IntegrityError:
+        _handle_integrity_error()
+
+
+@app.patch("/api/v1/drivers/{record_id}")
+def update_driver(record_id: int, payload: DriverUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    try:
+        row = services.update_record("drivers", record_id, payload.model_dump(exclude_unset=True))
+    except IntegrityError:
+        _handle_integrity_error()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return row
+
+
+@app.get("/api/v1/movements")
+def list_movements(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return services.list_records("movements", limit)
+
+
+@app.get("/api/v1/movements/{record_id}")
+def get_movement(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _get_or_404("movements", record_id)
+
+
+@app.post("/api/v1/movements", status_code=201)
+def create_movement(payload: MovementCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    row, error = services.create_movement(payload.model_dump())
+    if error == "vehicle_or_driver_not_found":
+        raise HTTPException(status_code=422, detail="Vehicle or driver does not exist")
+    return row
+
+
+@app.patch("/api/v1/movements/{record_id}")
+def update_movement(record_id: int, payload: MovementUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    values = payload.model_dump(exclude_unset=True)
+    existing = _get_or_404("movements", record_id)
+    start_km = values.get("start_km", existing["start_km"])
+    end_km = values.get("end_km", existing["end_km"])
+    if end_km is not None and end_km < start_km:
+        raise HTTPException(status_code=422, detail="end_km must be greater than or equal to start_km")
+    try:
+        row = services.update_record("movements", record_id, values)
+    except IntegrityError:
+        _handle_integrity_error()
+    return row

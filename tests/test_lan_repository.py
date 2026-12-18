@@ -217,3 +217,20 @@ def test_repository_returns_latest_vehicle_kilometers():
     repo = LanFleetRepository(api)
     assert repo.latest_vehicle_km(4) == 135
     assert repo.latest_vehicle_km(99) is None
+
+
+def test_repository_lists_and_creates_tank_entries():
+    api = FakeApi()
+    api.rows["tank"] = [
+        {"id": 2, "date": "2026-12-18", "liters": 120, "type": "fill", "notes": "Παραλαβή"},
+        {"id": 1, "date": "2026-12-17", "liters": 30, "type": "consume", "notes": "Κατανάλωση"},
+    ]
+    repo = LanFleetRepository(api)
+
+    assert repo.tank_entries() == api.rows["tank"]
+    created = repo.create_tank_entry("2026-12-18", 500, "fill", "Νέος ανεφοδιασμός")
+    assert created["liters"] == 500
+    assert api.calls[-1] == ("create", "tank", {
+        "date": "2026-12-18", "liters": 500, "type": "fill",
+        "notes": "Νέος ανεφοδιασμός",
+    })

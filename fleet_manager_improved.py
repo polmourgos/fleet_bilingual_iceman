@@ -4027,21 +4027,29 @@ class FleetManagerImproved(ValidationMixin):
         scrollbar.pack(side="right", fill="y")
 
         try:
-            self.db.cursor.execute(
-                """
-                SELECT m.date, d.name || ' ' || d.surname, COALESCE(m.movement_number, 0),
-                       m.start_km, m.end_km,
-                       (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)) as total_km,
-                       m.route, m.purpose
-                FROM movements m
-                JOIN drivers d ON m.driver_id = d.id
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE v.plate = ?
-                ORDER BY m.date DESC, m.id DESC
-                """,
-                (plate,),
-            )
-            for row in self.db.cursor.fetchall():
+            if self.lan_repository:
+                vehicle = self.lan_repository.vehicle_by_plate(plate)
+                if vehicle is None: raise ValueError(f"Vehicle {plate} was not found on the server")
+                drivers = {row["id"]: row for row in self.lan_repository.drivers()}
+                rows = [row for row in self.lan_repository.movements() if row.get("vehicle_id") == vehicle["id"]]
+                rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                history = []
+                for item in rows:
+                    driver = drivers.get(item.get("driver_id"))
+                    if driver is None: raise ValueError(f"Movement {item.get('id')} has a missing driver")
+                    history.append((item.get("date", ""), f"{driver.get('name', '')} {driver.get('surname', '')}".strip(),
+                        item.get("movement_number") or 0, item.get("start_km"), item.get("end_km"),
+                        (item.get("end_km") or 0) - (item.get("start_km") or 0), item.get("route"), item.get("purpose")))
+            else:
+                self.db.cursor.execute("""
+                    SELECT m.date, d.name || ' ' || d.surname, COALESCE(m.movement_number, 0),
+                           m.start_km, m.end_km, (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)), m.route, m.purpose
+                    FROM movements m JOIN drivers d ON m.driver_id = d.id
+                    JOIN vehicles v ON m.vehicle_id = v.id WHERE v.plate = ?
+                    ORDER BY m.date DESC, m.id DESC
+                """, (plate,))
+                history = self.db.cursor.fetchall()
+            for row in history:
                 formatted_row = (
                     row[0],
                     row[1],
@@ -4061,21 +4069,21 @@ class FleetManagerImproved(ValidationMixin):
         stats_frame.pack(fill="x", padx=10, pady=5)
 
         try:
-            self.db.cursor.execute(
-                """
-                SELECT COUNT(*) as total_movements,
-                       SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)) as total_km,
-                       AVG(COALESCE(end_km, 0) - COALESCE(start_km, 0)) as avg_km
-                FROM movements m
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE v.plate = ? AND m.end_km IS NOT NULL
-                """,
-                (plate,),
-            )
-            result = self.db.cursor.fetchone()
-            total_movements = result[0] or 0
-            total_km = result[1] or 0
-            avg_km = result[2] or 0
+            if self.lan_repository:
+                vehicle = self.lan_repository.vehicle_by_plate(plate)
+                completed = [row for row in self.lan_repository.movements() if vehicle and row.get("vehicle_id") == vehicle["id"] and row.get("end_km") is not None]
+                distances = [(row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed]
+                total_movements, total_km = len(completed), sum(distances)
+                avg_km = total_km / total_movements if total_movements else 0
+            else:
+                self.db.cursor.execute("""
+                    SELECT COUNT(*), SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)),
+                           AVG(COALESCE(end_km, 0) - COALESCE(start_km, 0))
+                    FROM movements m JOIN vehicles v ON m.vehicle_id = v.id
+                    WHERE v.plate = ? AND m.end_km IS NOT NULL
+                """, (plate,))
+                result = self.db.cursor.fetchone()
+                total_movements, total_km, avg_km = result[0] or 0, result[1] or 0, result[2] or 0
 
             stats_text = (
                 f"📊 Σύνολο Κινήσεων: {total_movements} | Σύνολο Χιλιόμετρα: {total_km:.1f} χλμ | "
@@ -4140,18 +4148,28 @@ class FleetManagerImproved(ValidationMixin):
         
         # Load fuel data
         try:
-            self.db.cursor.execute("""
-                SELECT f.date, d.name || ' ' || d.surname, f.liters, f.mileage, f.cost
-                FROM fuel f
-                JOIN drivers d ON f.driver_id = d.id
-                JOIN vehicles v ON f.vehicle_id = v.id
-                WHERE v.plate = ?
-                ORDER BY f.date DESC
-            """, (plate,))
-            
+            if self.lan_repository:
+                vehicle = self.lan_repository.vehicle_by_plate(plate)
+                if vehicle is None: raise ValueError(f"Vehicle {plate} was not found on the server")
+                drivers = {row["id"]: row for row in self.lan_repository.drivers()}
+                fuel_rows = [row for row in self.lan_repository.fuel_entries() if row.get("vehicle_id") == vehicle["id"]]
+                fuel_rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                fuel_data = []
+                for item in fuel_rows:
+                    driver = drivers.get(item.get("driver_id"))
+                    if driver is None: raise ValueError(f"Fuel record {item.get('id')} has a missing driver")
+                    fuel_data.append((item.get("date", ""), f"{driver.get('name', '')} {driver.get('surname', '')}".strip(),
+                        item.get("liters") or 0, item.get("mileage"), item.get("cost") or 0))
+            else:
+                self.db.cursor.execute("""
+                    SELECT f.date, d.name || ' ' || d.surname, f.liters, f.mileage, f.cost
+                    FROM fuel f JOIN drivers d ON f.driver_id = d.id
+                    JOIN vehicles v ON f.vehicle_id = v.id WHERE v.plate = ? ORDER BY f.date DESC
+                """, (plate,))
+                fuel_data = self.db.cursor.fetchall()
             total_fuel = 0
             total_cost = 0
-            for row in self.db.cursor.fetchall():
+            for row in fuel_data:
                 display_row = (
                     row[0], row[1], f"{row[2]:.1f}", 
                     f"{row[3]:.0f}" if row[3] else "",
@@ -4209,8 +4227,12 @@ class FleetManagerImproved(ValidationMixin):
         
         try:
             # Get vehicle info
-            self.db.cursor.execute("SELECT brand, vtype, purpose FROM vehicles WHERE plate = ?", (plate,))
-            vehicle_info = self.db.cursor.fetchone()
+            if self.lan_repository:
+                vehicle_record = self.lan_repository.vehicle_by_plate(plate)
+                vehicle_info = (vehicle_record.get("brand"), vehicle_record.get("vtype"), vehicle_record.get("purpose")) if vehicle_record else None
+            else:
+                self.db.cursor.execute("SELECT brand, vtype, purpose FROM vehicles WHERE plate = ?", (plate,))
+                vehicle_info = self.db.cursor.fetchone()
             
             stats_content = f"ΣΤΑΤΙΣΤΙΚΑ ΟΧΗΜΑΤΟΣ: {plate}\n"
             stats_content += "=" * 50 + "\n\n"

@@ -70,6 +70,8 @@ class FleetManagerImproved(ValidationMixin):
         except Exception:
             self.language = "el"
         self.db = None
+        self.lan_repository = None
+        self.permissions = None
         self.tooltip_manager = TooltipManager()
         
         # Initialize application
@@ -2109,12 +2111,18 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showerror(tr("general_error_title", self.language), validated_plate)
                 return
             
-            self.db.cursor.execute("""
-                INSERT INTO vehicles (plate, brand, vtype, purpose, photo_path)
-                VALUES (?, ?, ?, ?, ?)
-            """, (validated_plate, brand, vtype, purpose, photo_path))
-            
-            self.db.conn.commit()
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                self.lan_repository.create_vehicle(
+                    validated_plate, brand, vtype, purpose, photo_path or None
+                )
+            else:
+                self.db.cursor.execute("""
+                    INSERT INTO vehicles (plate, brand, vtype, purpose, photo_path)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (validated_plate, brand, vtype, purpose, photo_path))
+                self.db.conn.commit()
             self._clear_vehicle_form()
             self._load_vehicles()
             self._refresh_movement_combos()
@@ -2153,13 +2161,23 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showerror(tr("general_error_title", self.language), validated_plate)
                 return
             
-            self.db.cursor.execute("""
-                UPDATE vehicles 
-                SET plate = ?, brand = ?, vtype = ?, purpose = ?, photo_path = ?
-                WHERE plate = ?
-            """, (validated_plate, brand, vtype, purpose, photo_path, old_plate))
-            
-            self.db.conn.commit()
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                record = self.lan_repository.vehicle_by_plate(old_plate)
+                if not record:
+                    raise ValueError("Το επιλεγμένο όχημα δεν βρέθηκε στον server")
+                self.lan_repository.update_vehicle(
+                    record["id"], plate=validated_plate, brand=brand,
+                    vtype=vtype, purpose=purpose, photo_path=photo_path or None
+                )
+            else:
+                self.db.cursor.execute("""
+                    UPDATE vehicles
+                    SET plate = ?, brand = ?, vtype = ?, purpose = ?, photo_path = ?
+                    WHERE plate = ?
+                """, (validated_plate, brand, vtype, purpose, photo_path, old_plate))
+                self.db.conn.commit()
             self._clear_vehicle_form()
             self._load_vehicles()
             self._refresh_movement_combos()
@@ -2190,6 +2208,13 @@ class FleetManagerImproved(ValidationMixin):
             tr("vehicle_delete_confirm", self.language)
         ).show():
             try:
+                if self.lan_repository:
+                    messagebox.showwarning(
+                        "Μη διαθέσιμη διαγραφή",
+                        "Η διαγραφή οχήματος μέσω LAN παραμένει απενεργοποιημένη "
+                        "μέχρι να υλοποιηθεί ασφαλής αρχειοθέτηση."
+                    )
+                    return
                 self.db.cursor.execute("DELETE FROM vehicles WHERE plate = ?", (plate,))
                 self.db.conn.commit()
                 self._clear_vehicle_form()
@@ -2232,10 +2257,16 @@ class FleetManagerImproved(ValidationMixin):
             
             # Get photo path
             try:
-                self.db.cursor.execute("SELECT photo_path FROM vehicles WHERE plate = ?", (values[0],))
-                result = self.db.cursor.fetchone()
-                if result and result[0]:
-                    self.photo_path_var.set(result[0])
+                if self.lan_repository:
+                    photo_path = self.lan_repository.vehicle_photo_path(values[0])
+                else:
+                    self.db.cursor.execute(
+                        "SELECT photo_path FROM vehicles WHERE plate = ?", (values[0],)
+                    )
+                    result = self.db.cursor.fetchone()
+                    photo_path = result[0] if result else None
+                if photo_path:
+                    self.photo_path_var.set(photo_path)
                     self.photo_label.config(text=os.path.basename(result[0]))
                 else:
                     self.photo_path_var.set("")
@@ -2251,17 +2282,18 @@ class FleetManagerImproved(ValidationMixin):
         search_term = self.vehicles_search_var.get().upper() if hasattr(self, 'vehicles_search_var') else ""
         
         try:
-            query = "SELECT plate, brand, vtype, purpose FROM vehicles"
-            params = ()
-            
-            if search_term:
-                query += " WHERE UPPER(plate) LIKE ?"
-                params = (f"%{search_term}%",)
-            
-            query += " ORDER BY plate"
-            
-            self.db.cursor.execute(query, params)
-            for row in self.db.cursor.fetchall():
+            if self.lan_repository:
+                rows = self.lan_repository.vehicle_tree_rows(search_term)
+            else:
+                query = "SELECT plate, brand, vtype, purpose FROM vehicles"
+                params = ()
+                if search_term:
+                    query += " WHERE UPPER(plate) LIKE ?"
+                    params = (f"%{search_term}%",)
+                query += " ORDER BY plate"
+                self.db.cursor.execute(query, params)
+                rows = self.db.cursor.fetchall()
+            for row in rows:
                 self.tree_vehicles.insert("", "end", values=row)
                 
         except Exception as e:
@@ -2350,12 +2382,16 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showerror(tr("general_error_title", self.language), f"Επώνυμο: {validated_surname}")
                 return
             
-            self.db.cursor.execute("""
-                INSERT INTO drivers (name, surname, notes)
-                VALUES (?, ?, ?)
-            """, (validated_name, validated_surname, notes))
-            
-            self.db.conn.commit()
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                self.lan_repository.create_driver(validated_name, validated_surname, notes or None)
+            else:
+                self.db.cursor.execute("""
+                    INSERT INTO drivers (name, surname, notes)
+                    VALUES (?, ?, ?)
+                """, (validated_name, validated_surname, notes))
+                self.db.conn.commit()
             self._clear_driver_form()
             self._load_drivers()
             self._refresh_movement_combos()
@@ -2395,13 +2431,23 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showerror(tr("general_error_title", self.language), f"Επώνυμο: {validated_surname}")
                 return
             
-            self.db.cursor.execute("""
-                UPDATE drivers 
-                SET name = ?, surname = ?, notes = ?
-                WHERE name = ? AND surname = ?
-            """, (validated_name, validated_surname, notes, old_values[0], old_values[1]))
-            
-            self.db.conn.commit()
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                record = self.lan_repository.driver_by_name(old_values[0], old_values[1])
+                if not record:
+                    raise ValueError("Ο επιλεγμένος οδηγός δεν βρέθηκε στον server")
+                self.lan_repository.update_driver(
+                    record["id"], name=validated_name, surname=validated_surname,
+                    notes=notes or None
+                )
+            else:
+                self.db.cursor.execute("""
+                    UPDATE drivers
+                    SET name = ?, surname = ?, notes = ?
+                    WHERE name = ? AND surname = ?
+                """, (validated_name, validated_surname, notes, old_values[0], old_values[1]))
+                self.db.conn.commit()
             self._clear_driver_form()
             self._load_drivers()
             self._refresh_movement_combos()
@@ -2431,7 +2477,16 @@ class FleetManagerImproved(ValidationMixin):
             tr("driver_delete_confirm", self.language)
         ).show():
             try:
-                self.db.cursor.execute("DELETE FROM drivers WHERE name = ? AND surname = ?", (values[0], values[1]))
+                if self.lan_repository:
+                    messagebox.showwarning(
+                        "Μη διαθέσιμη διαγραφή",
+                        "Η διαγραφή οδηγού μέσω LAN παραμένει απενεργοποιημένη "
+                        "μέχρι να υλοποιηθεί ασφαλής αρχειοθέτηση."
+                    )
+                    return
+                self.db.cursor.execute(
+                    "DELETE FROM drivers WHERE name = ? AND surname = ?", (values[0], values[1])
+                )
                 self.db.conn.commit()
                 self._clear_driver_form()
                 self._load_drivers()
@@ -2473,17 +2528,18 @@ class FleetManagerImproved(ValidationMixin):
         search_term = self.drivers_search_var.get().upper() if hasattr(self, 'drivers_search_var') else ""
         
         try:
-            query = "SELECT name, surname, notes FROM drivers"
-            params = ()
-            
-            if search_term:
-                query += " WHERE UPPER(name || ' ' || surname) LIKE ?"
-                params = (f"%{search_term}%",)
-            
-            query += " ORDER BY name, surname"
-            
-            self.db.cursor.execute(query, params)
-            for row in self.db.cursor.fetchall():
+            if self.lan_repository:
+                rows = self.lan_repository.driver_tree_rows(search_term)
+            else:
+                query = "SELECT name, surname, notes FROM drivers"
+                params = ()
+                if search_term:
+                    query += " WHERE UPPER(name || ' ' || surname) LIKE ?"
+                    params = (f"%{search_term}%",)
+                query += " ORDER BY name, surname"
+                self.db.cursor.execute(query, params)
+                rows = self.db.cursor.fetchall()
+            for row in rows:
                 self.tree_drivers.insert("", "end", values=row)
                 
         except Exception as e:
@@ -4537,24 +4593,27 @@ class FleetManagerImproved(ValidationMixin):
     def _refresh_movement_combos(self):
         """Refresh movement combo boxes"""
         try:
-            # Get drivers
-            self.db.cursor.execute("SELECT id, name, surname FROM drivers ORDER BY name, surname")
-            drivers = []
-            self.driver_ids = {}
-            
-            for row in self.db.cursor.fetchall():
-                driver_text = f"{row[1]} {row[2]}"
-                drivers.append(driver_text)
-                self.driver_ids[driver_text] = row[0]
-            
-            # Get vehicles
-            self.db.cursor.execute("SELECT id, plate FROM vehicles ORDER BY plate")
-            vehicles = []
-            self.vehicle_ids = {}
-            
-            for row in self.db.cursor.fetchall():
-                vehicles.append(row[1])
-                self.vehicle_ids[row[1]] = row[0]
+            # Keep stable server IDs in the dropdown maps.
+            if self.lan_repository:
+                self.driver_ids = self.lan_repository.driver_choices()
+                self.vehicle_ids = self.lan_repository.vehicle_choices()
+                drivers = list(self.driver_ids)
+                vehicles = list(self.vehicle_ids)
+            else:
+                self.db.cursor.execute("SELECT id, name, surname FROM drivers ORDER BY name, surname")
+                drivers = []
+                self.driver_ids = {}
+                for row in self.db.cursor.fetchall():
+                    driver_text = f"{row[1]} {row[2]}"
+                    drivers.append(driver_text)
+                    self.driver_ids[driver_text] = row[0]
+
+                self.db.cursor.execute("SELECT id, plate FROM vehicles ORDER BY plate")
+                vehicles = []
+                self.vehicle_ids = {}
+                for row in self.db.cursor.fetchall():
+                    vehicles.append(row[1])
+                    self.vehicle_ids[row[1]] = row[0]
             
             # Update combo boxes
             self.mov_driver_combo.set_values(drivers)

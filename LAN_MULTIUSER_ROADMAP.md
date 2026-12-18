@@ -91,4 +91,4 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Vehicle fuel history and fuel totals/costs now use shared fuel and driver records.
 - Vehicle profile statistics now calculate completed movements, kilometres, average distance, odometer range and active movements from shared records.
 - Driver analytics and all-driver comparison now calculate from shared movements, fuel, vehicles and drivers while retaining the legacy metric definitions and date filters.
-- Analytics adapters fail visibly when related vehicle records are missing. LAN startup remains blocked pending remaining screens, lifecycle, sync and end-to-end verification.
+- Analytics adapters fail visibly when related vehicle records are missing. Vehicle photos are resolved from each workstation's local photo index rather than a server filesystem path. LAN startup remains blocked pending remaining screens, lifecycle, sync and end-to-end verification.

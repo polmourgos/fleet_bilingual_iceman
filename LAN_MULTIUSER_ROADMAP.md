@@ -25,3 +25,10 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Do not commit `.env`, passwords, tokens, database dumps or personal records.
 - The current `fleet.db` tracked in the upstream repository needs a separate privacy review. This branch does not delete or rewrite it; removing it from a later commit would not erase earlier Git history.
 - The existing GUI is not yet connected to this API.
+
+
+## GUI migration safety gate (current)
+- The desktop startup now reads the saved connection profile before opening SQLite.
+- Local mode follows the existing startup path unchanged.
+- LAN mode is deliberately blocked with a clear warning until all GUI screens have migrated to the API repository. This prevents the dangerous case where a user expects shared data but the program silently opens a local SQLite database.
+- This is a safety gate, not LAN GUI support. The next phase is to migrate a complete screen end-to-end (including lookups, writes, permissions and refresh) before enabling LAN mode.

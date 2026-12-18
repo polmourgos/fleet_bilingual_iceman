@@ -278,3 +278,48 @@ def test_repository_creates_and_updates_purposes_in_shared_api():
         ("create", "purposes", {"name": "Συντήρηση", "description": "Εργασίες", "category": "maintenance"}),
         ("update", "purposes", 99, {"active": 0}),
     ]
+
+def test_repository_calculates_shared_driver_analytics_and_summary():
+    api = FakeApi()
+    api.rows["drivers"] = [
+        {"id": 8, "name": "Νίκος", "surname": "Παπαδόπουλος"},
+        {"id": 9, "name": "Μαρία", "surname": "Ιωάννου"},
+    ]
+    api.rows["vehicles"] = [
+        {"id": 4, "plate": "ABC-123"},
+        {"id": 5, "plate": "XYZ-999"},
+    ]
+    api.rows["movements"] = [
+        {"id": 1, "driver_id": 8, "vehicle_id": 4, "date": "2026-01-05", "start_km": 100, "end_km": 200, "purpose": "Υπηρεσία"},
+        {"id": 2, "driver_id": 8, "vehicle_id": 5, "date": "2026-02-05", "start_km": 200, "end_km": 350, "purpose": None},
+        {"id": 3, "driver_id": 8, "vehicle_id": 4, "date": "2026-02-06", "start_km": 350, "end_km": None, "purpose": "Εκκρεμεί"},
+        {"id": 4, "driver_id": 9, "vehicle_id": 5, "date": "2026-02-07", "start_km": 10, "end_km": 30, "purpose": "Άλλο"},
+    ]
+    api.rows["fuel"] = [
+        {"id": 1, "driver_id": 8, "vehicle_id": 4, "date": "2026-01-08", "liters": 20, "cost": 30},
+        {"id": 2, "driver_id": 8, "vehicle_id": 5, "date": "2026-02-08", "liters": 25, "cost": 40},
+        {"id": 3, "driver_id": 9, "vehicle_id": 5, "date": "2026-02-09", "liters": 10, "cost": 15},
+    ]
+    repo = LanFleetRepository(api)
+    analytics = repo.driver_analytics(8)
+    assert analytics["total_movements"] == 3
+    assert analytics["total_kilometers"] == 250
+    assert analytics["total_fuel_liters"] == 45
+    assert analytics["total_fuel_cost"] == 70
+    assert analytics["avg_consumption_km_per_liter"] == 5.56
+    assert analytics["most_used_vehicles"] == [
+        {"plate": "ABC-123", "usage_count": 1, "total_km": 100},
+        {"plate": "XYZ-999", "usage_count": 1, "total_km": 150},
+    ]
+    assert analytics["monthly_breakdown"] == [
+        {"month": "2026-02", "movements": 1, "kilometers": 150, "fuel_liters": 25},
+        {"month": "2026-01", "movements": 1, "kilometers": 100, "fuel_liters": 20},
+    ]
+    assert analytics["purpose_breakdown"] == [
+        {"purpose": "Υπηρεσία", "count": 1, "total_km": 100},
+        {"purpose": "Άλλο", "count": 1, "total_km": 150},
+    ]
+    assert repo.driver_analytics(8, "2026-02-01", "2026-02-28")["total_kilometers"] == 150
+    summary = repo.all_drivers_summary()
+    assert [row["driver_id"] for row in summary] == [8, 9]
+    assert repo.driver_analytics(999) is None

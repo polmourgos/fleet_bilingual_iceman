@@ -117,3 +117,17 @@ class FleetApiClient:
         return self._request("POST", "/api/v1/pump/reading", {
             "new_reading": new_reading, "notes": notes,
         })
+
+    def list_users(self):
+        """List users through the administrator-only endpoint."""
+        return self._request("GET", "/api/v1/admin/users")
+
+    def create_user(self, username: str, password: str, role: str = "operator"):
+        """Create a user; the server hashes the password and returns no hash."""
+        return self._request("POST", "/api/v1/admin/users", {
+            "username": username, "password": password, "role": role,
+        })
+
+    def update_user(self, user_id: int, changes: dict):
+        """Update a user's role, active state or password."""
+        return self._request("PATCH", f"/api/v1/admin/users/{int(user_id)}", changes)

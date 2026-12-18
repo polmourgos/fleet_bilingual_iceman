@@ -116,3 +116,18 @@ def test_login_rejects_malformed_server_response(monkeypatch):
         client.login("user", "password")
     assert error.value.status_code == 502
     assert not client.authenticated
+
+
+def test_atomic_fuel_and_pump_methods_use_dedicated_endpoints(monkeypatch):
+    client = FleetApiClient("http://127.0.0.1:8000")
+    calls = []
+    def fake_request(method, path, payload=None):
+        calls.append((method, path, payload))
+        return {"ok": True}
+    monkeypatch.setattr(client, "_request", fake_request)
+    assert client.create_fuel_transaction({"vehicle_id": 1}) == {"ok": True}
+    assert client.update_pump_reading(100, "manual") == {"ok": True}
+    assert calls == [
+        ("POST", "/api/v1/fuel/transaction", {"vehicle_id": 1}),
+        ("POST", "/api/v1/pump/reading", {"new_reading": 100, "notes": "manual"}),
+    ]

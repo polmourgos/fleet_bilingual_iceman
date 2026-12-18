@@ -284,3 +284,6 @@ class LanFleetRepository:
             if row.get("setting_name") == "pump_current_reading":
                 return float(row.get("setting_value") or 0)
         raise ValueError("Η κεντρική μέτρηση αντλίας δεν έχει ρυθμιστεί στον server")
+
+    def update_pump_reading(self, new_reading, notes=None):
+        return self.api.update_pump_reading(new_reading, notes)

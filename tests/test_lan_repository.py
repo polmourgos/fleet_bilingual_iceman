@@ -361,3 +361,32 @@ def test_repository_returns_vehicle_fuel_history_with_driver_names():
     api.rows["fuel"][0]["driver_id"] = 999
     with pytest.raises(ValueError, match="missing driver"):
         repo.vehicle_fuel_history("ABC-123")
+
+
+def test_repository_builds_monthly_vehicle_report_from_shared_data():
+    api = FakeApi()
+    api.rows["vehicles"] = [
+        {"id": 4, "plate": "ABC-123", "brand": "Ford", "vtype": "Van"},
+        {"id": 5, "plate": "XYZ-999", "brand": "Volvo", "vtype": "Truck"},
+    ]
+    api.rows["movements"] = [
+        {"id": 1, "vehicle_id": 4, "date": "2026-12-01", "start_km": 100, "end_km": 180},
+        {"id": 2, "vehicle_id": 4, "date": "2026-12-15", "start_km": 180, "end_km": 230},
+        {"id": 3, "vehicle_id": 4, "date": "2026-11-30", "start_km": 230, "end_km": 260},
+        {"id": 4, "vehicle_id": 5, "date": "2026-12-10", "start_km": 50, "end_km": None},
+    ]
+    api.rows["fuel"] = [
+        {"id": 1, "vehicle_id": 4, "date": "2026-12-02", "liters": 20},
+        {"id": 2, "vehicle_id": 4, "date": "2026-12-20", "liters": 10},
+        {"id": 3, "vehicle_id": 4, "date": "2026-11-20", "liters": 5},
+    ]
+    rows = LanFleetRepository(api).monthly_vehicle_report(12, 2026)
+    assert rows[0] == {
+        "plate": "ABC-123", "brand": "Ford", "type": "Van",
+        "total_movements": 2, "total_km": 130, "min_km": 100, "max_km": 230,
+        "total_fuel": 30.0, "fuel_refills": 2, "avg_fuel_per_refill": 15.0,
+        "efficiency_km_per_liter": 130 / 30,
+    }
+    assert rows[1]["plate"] == "XYZ-999"
+    assert rows[1]["total_movements"] == 0
+    assert rows[1]["total_fuel"] == 0

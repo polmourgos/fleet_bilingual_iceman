@@ -124,3 +124,33 @@ def test_movement_update_rejects_invalid_combined_kilometers(monkeypatch):
     row, error = services.update_movement(8, {"start_km": 160})
     assert row is None
     assert error == "invalid_kilometers"
+
+
+def test_fuel_requires_positive_liters_and_iso_date():
+    from server.schemas import FuelCreate
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        FuelCreate(vehicle_id=1, driver_id=1, date="17-12-2026", liters=20)
+    with pytest.raises(ValidationError):
+        FuelCreate(vehicle_id=1, driver_id=1, date="2026-12-17", liters=0)
+
+
+def test_tank_accepts_only_fill_or_consume():
+    from server.schemas import TankCreate
+    from pydantic import ValidationError
+    assert TankCreate(date="2026-12-17", liters=500, type="fill").type == "fill"
+    with pytest.raises(ValidationError):
+        TankCreate(date="2026-12-17", liters=500, type="other")
+
+
+def test_purpose_name_is_trimmed_and_cannot_be_blank():
+    from server.schemas import PurposeCreate
+    from pydantic import ValidationError
+    assert PurposeCreate(name="  Συντήρηση  ").name == "Συντήρηση"
+    with pytest.raises(ValidationError):
+        PurposeCreate(name="   ")
+
+
+def test_pump_accepts_legacy_datetime_text():
+    from server.schemas import PumpCreate
+    assert PumpCreate(date="2026-12-17 09:30:00", reading=100, liters_dispensed=20).reading == 100

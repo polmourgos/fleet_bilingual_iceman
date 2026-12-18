@@ -6,7 +6,7 @@ from psycopg import IntegrityError
 from .db import connect
 from .security import create_access_token, decode_access_token, verify_password
 from . import services
-from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, TankCreate, TankUpdate, PumpCreate, PurposeCreate, PurposeUpdate, SettingUpdate)
+from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, FuelTransactionCreate, TankCreate, TankUpdate, PumpCreate, PurposeCreate, PurposeUpdate, SettingUpdate)
 
 app = FastAPI(title="Fleet Manager LAN API", version="0.3.0")
 bearer = HTTPBearer(auto_error=False)
@@ -229,6 +229,22 @@ def get_fuel(record_id: int, user=Depends(require_roles(*READ_ROLES))):
 def create_fuel(payload: FuelCreate, user=Depends(require_roles(*WRITE_ROLES))):
     return _extra_create("fuel", payload)
 
+
+
+
+@app.post("/api/v1/fuel/transaction", status_code=201)
+def create_fuel_transaction(payload: FuelTransactionCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    try:
+        result, error = services.create_fuel_transaction(payload.model_dump())
+    except IntegrityError:
+        _handle_integrity_error()
+    if error == "vehicle_or_driver_not_found":
+        raise HTTPException(status_code=422, detail="Vehicle or driver does not exist")
+    if error == "insufficient_tank":
+        raise HTTPException(status_code=409, detail="Insufficient fuel in tank")
+    if error == "pump_setting_missing":
+        raise HTTPException(status_code=409, detail="Pump current reading setting is missing")
+    return result
 
 @app.patch("/api/v1/fuel/{record_id}")
 def update_fuel(record_id: int, payload: FuelUpdate, user=Depends(require_roles(*WRITE_ROLES))):

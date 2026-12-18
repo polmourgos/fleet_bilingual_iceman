@@ -73,3 +73,9 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Optional pump readings update the shared pump history and current counter in the same transaction only when the meter delta matches the fuel amount within the legacy 1-litre tolerance.
 - Manual pump-counter updates use a row-locked server operation; pump history and current counter display are shared across clients.
 - Local SQLite behavior remains unchanged. LAN startup remains blocked pending migration of remaining screens, reports, auth/session lifecycle, sync integration and two-client verification.
+
+## Purpose management LAN integration progress
+- Purpose listing now reads shared server records and preserves the existing category, text-search and active/inactive filters.
+- Adding, editing, deactivating and restoring purposes now use authenticated repository operations in LAN mode; local SQLite behavior is unchanged.
+- Purpose dropdowns in the movement and vehicle screens refresh from active shared purposes.
+- LAN startup remains blocked pending the remaining settings, reporting/analytics and application lifecycle migrations.

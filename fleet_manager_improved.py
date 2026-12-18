@@ -3733,50 +3733,72 @@ class FleetManagerImproved(ValidationMixin):
                 ws1.title = tr("report_movements", self.language)
                 ws1.append([tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("col_start_km_short", self.language), tr("col_end_km_short", self.language), tr("col_route", self.language), tr("col_purpose", self.language), tr("report_total_km", self.language), tr("col_movement_number", self.language)])
                 
-                self.db.cursor.execute("""
-                    SELECT m.date, d.name || ' ' || d.surname, v.plate, 
-                           m.start_km, m.end_km, m.route, m.purpose,
-                           (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)),
-                           COALESCE(m.movement_number, 0)
-                    FROM movements m
-                    JOIN drivers d ON m.driver_id = d.id
-                    JOIN vehicles v ON m.vehicle_id = v.id
-                    ORDER BY m.date DESC
-                """)
-                
-                for row in self.db.cursor.fetchall():
-                    ws1.append(row)
-                
+                if self.lan_repository:
+                    vehicles = self.lan_repository.vehicles()
+                    drivers = self.lan_repository.drivers()
+                    vehicle_by_id = {row["id"]: row for row in vehicles}
+                    driver_by_id = {row["id"]: row for row in drivers}
+                    movements = self.lan_repository.movements()
+                    movements.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                    for item in movements:
+                        vehicle = vehicle_by_id.get(item.get("vehicle_id"))
+                        driver = driver_by_id.get(item.get("driver_id"))
+                        if vehicle is None or driver is None:
+                            raise ValueError(f"Movement {item.get('id')} has a missing vehicle or driver")
+                        start_km, end_km = item.get("start_km") or 0, item.get("end_km")
+                        ws1.append((item.get("date", ""), f"{driver.get('name', '')} {driver.get('surname', '')}".strip(),
+                            vehicle.get("plate", ""), start_km, end_km, item.get("route") or "",
+                            item.get("purpose") or "", (end_km or 0) - start_km, item.get("movement_number") or 0))
+                else:
+                    self.db.cursor.execute("""
+                        SELECT m.date, d.name || ' ' || d.surname, v.plate, m.start_km, m.end_km,
+                               m.route, m.purpose, (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)),
+                               COALESCE(m.movement_number, 0)
+                        FROM movements m JOIN drivers d ON m.driver_id = d.id
+                        JOIN vehicles v ON m.vehicle_id = v.id ORDER BY m.date DESC
+                    """)
+                    for row in self.db.cursor.fetchall(): ws1.append(row)
+
                 # Fuel sheet
                 ws2 = wb.create_sheet(tr("report_fuel_sheet", self.language))
                 ws2.append([tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("report_liters", self.language), tr("col_odometer", self.language), tr("report_cost", self.language)])
-                
-                self.db.cursor.execute("""
-                    SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
-                    FROM fuel f
-                    JOIN drivers d ON f.driver_id = d.id
-                    JOIN vehicles v ON f.vehicle_id = v.id
-                    ORDER BY f.date DESC
-                """)
-                
-                for row in self.db.cursor.fetchall():
-                    ws2.append(row)
-                
+                if self.lan_repository:
+                    fuel_rows = self.lan_repository.fuel_entries()
+                    fuel_rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                    for item in fuel_rows:
+                        vehicle = vehicle_by_id.get(item.get("vehicle_id"))
+                        driver = driver_by_id.get(item.get("driver_id"))
+                        if vehicle is None or driver is None:
+                            raise ValueError(f"Fuel record {item.get('id')} has a missing vehicle or driver")
+                        ws2.append((item.get("date", ""), f"{driver.get('name', '')} {driver.get('surname', '')}".strip(),
+                            vehicle.get("plate", ""), item.get("liters") or 0, item.get("mileage"), item.get("cost") or 0))
+                else:
+                    self.db.cursor.execute("""
+                        SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
+                        FROM fuel f JOIN drivers d ON f.driver_id = d.id
+                        JOIN vehicles v ON f.vehicle_id = v.id ORDER BY f.date DESC
+                    """)
+                    for row in self.db.cursor.fetchall(): ws2.append(row)
+
                 # Vehicles sheet
                 ws3 = wb.create_sheet(tr("report_vehicles_sheet", self.language))
                 ws3.append([tr("report_plate", self.language), tr("report_brand", self.language), tr("report_type", self.language), tr("report_notes", self.language)])
-                
-                self.db.cursor.execute("SELECT plate, brand, vtype, purpose FROM vehicles ORDER BY plate")
-                for row in self.db.cursor.fetchall():
-                    ws3.append(row)
-                
+                vehicle_rows = sorted(vehicles, key=lambda row: row.get("plate", "")) if self.lan_repository else None
+                if self.lan_repository:
+                    for row in vehicle_rows: ws3.append((row.get("plate"), row.get("brand"), row.get("vtype"), row.get("purpose")))
+                else:
+                    self.db.cursor.execute("SELECT plate, brand, vtype, purpose FROM vehicles ORDER BY plate")
+                    for row in self.db.cursor.fetchall(): ws3.append(row)
+
                 # Drivers sheet
                 ws4 = wb.create_sheet(tr("report_drivers_sheet", self.language))
                 ws4.append([tr("field_first_name", self.language), tr("field_last_name", self.language), tr("report_notes", self.language)])
-                
-                self.db.cursor.execute("SELECT name, surname, notes FROM drivers ORDER BY name, surname")
-                for row in self.db.cursor.fetchall():
-                    ws4.append(row)
+                if self.lan_repository:
+                    for row in sorted(drivers, key=lambda row: (row.get("name", ""), row.get("surname", ""))):
+                        ws4.append((row.get("name"), row.get("surname"), row.get("notes")))
+                else:
+                    self.db.cursor.execute("SELECT name, surname, notes FROM drivers ORDER BY name, surname")
+                    for row in self.db.cursor.fetchall(): ws4.append(row)
                 
                 wb.save(filename)
                 messagebox.showinfo(tr("success_message_title", self.language), tr("general_excel_export_success", self.language))

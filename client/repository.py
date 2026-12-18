@@ -21,33 +21,39 @@ class LanFleetRepository:
     def __init__(self, api: FleetApiClient):
         self.api = api
 
-    @staticmethod
-    def _records(value):
-        # FastAPI serializes PostgreSQL rows as JSON objects.
-        if not isinstance(value, list):
-            raise TypeError("Fleet API list response must be a list")
-        return [dict(row) for row in value]
+    def _all_records(self, resource, page_size=500):
+        """Read every page so desktop lists/reports never silently truncate."""
+        rows = []
+        offset = 0
+        while True:
+            page = self.api.list_records(resource, limit=page_size, offset=offset)
+            if not isinstance(page, list):
+                raise TypeError("Fleet API list response must be a list")
+            rows.extend(dict(row) for row in page)
+            if len(page) < page_size:
+                return rows
+            offset += page_size
 
     def vehicles(self):
-        return self._records(self.api.list_records("vehicles"))
+        return self._all_records("vehicles")
 
     def drivers(self):
-        return self._records(self.api.list_records("drivers"))
+        return self._all_records("drivers")
 
     def movements(self):
-        return self._records(self.api.list_records("movements"))
+        return self._all_records("movements")
 
     def fuel_entries(self):
-        return self._records(self.api.list_records("fuel"))
+        return self._all_records("fuel")
 
     def tank_entries(self):
-        return self._records(self.api.list_records("tank"))
+        return self._all_records("tank")
 
     def pump_entries(self):
-        return self._records(self.api.list_records("pump"))
+        return self._all_records("pump")
 
     def purposes(self, active_only=True, category=None):
-        rows = self._records(self.api.list_records("purposes"))
+        rows = self._all_records("purposes")
         if active_only:
             rows = [row for row in rows if row.get("active", 1)]
         if category is not None:
@@ -55,7 +61,7 @@ class LanFleetRepository:
         return rows
 
     def settings(self):
-        return self._records(self.api.list_records("settings"))
+        return self._all_records("settings")
 
     def vehicle_id_by_plate(self, plate):
         target = _normalize_lookup(plate)

@@ -177,6 +177,76 @@ class LanFleetRepository:
                 return row["id"]
         return None
 
+    @staticmethod
+    def _within_date_range(value, start_date=None, end_date=None):
+        value = str(value or "")[:10]
+        if start_date and value < start_date: return False
+        if end_date and value > end_date: return False
+        return True
+
+    def driver_analytics(self, driver_id, start_date=None, end_date=None):
+        """Calculate driver analytics from complete shared records using legacy definitions."""
+        driver = next((row for row in self.drivers() if row.get("id") == driver_id), None)
+        if driver is None: return None
+        movements = [row for row in self.movements() if row.get("driver_id") == driver_id
+                     and self._within_date_range(row.get("date"), start_date, end_date)]
+        fuels = [row for row in self.fuel_entries() if row.get("driver_id") == driver_id
+                 and self._within_date_range(row.get("date"), start_date, end_date)]
+        completed = [row for row in movements if row.get("end_km") is not None]
+        total_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed)
+        total_liters = sum(float(row.get("liters") or 0) for row in fuels)
+        total_cost = sum(float(row.get("cost") or 0) for row in fuels)
+        analytics = {
+            "driver_name": driver.get("name", ""), "driver_id": driver_id,
+            "total_movements": len(movements), "total_kilometers": total_km,
+            "total_fuel_liters": total_liters, "total_fuel_cost": total_cost,
+            "avg_consumption_km_per_liter": round(total_km / total_liters, 2) if total_liters > 0 else 0,
+            "avg_cost_per_km": round(total_cost / total_km, 3) if total_km > 0 else 0,
+        }
+        vehicles = {row.get("id"): row for row in self.vehicles()}
+        usage = {}
+        for row in completed:
+            vehicle = vehicles.get(row.get("vehicle_id"))
+            if vehicle is None: raise ValueError(f"Movement {row.get('id')} has a missing vehicle")
+            item = usage.setdefault(vehicle.get("id"), {"plate": vehicle.get("plate", ""), "usage_count": 0, "total_km": 0})
+            item["usage_count"] += 1
+            item["total_km"] += (row.get("end_km") or 0) - (row.get("start_km") or 0)
+        analytics["most_used_vehicles"] = sorted(usage.values(), key=lambda item: item["usage_count"], reverse=True)[:5]
+        movement_months = {str(row.get("date") or "")[:7] for row in completed}
+        monthly = []
+        for month in sorted(movement_months, reverse=True)[:12]:
+            month_movements = [row for row in completed if str(row.get("date") or "").startswith(month)]
+            month_fuel = sum(float(row.get("liters") or 0) for row in self.fuel_entries()
+                             if row.get("driver_id") == driver_id and str(row.get("date") or "").startswith(month))
+            monthly.append({"month": month, "movements": len(month_movements),
+                "kilometers": sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in month_movements),
+                "fuel_liters": month_fuel})
+        analytics["monthly_breakdown"] = monthly
+        purpose_groups = {}
+        for row in completed:
+            purpose = row.get("purpose") or "Άλλο"
+            item = purpose_groups.setdefault(purpose, {"purpose": purpose, "count": 0, "total_km": 0})
+            item["count"] += 1
+            item["total_km"] += (row.get("end_km") or 0) - (row.get("start_km") or 0)
+        analytics["purpose_breakdown"] = sorted(purpose_groups.values(), key=lambda item: item["count"], reverse=True)
+        analytics["efficiency_per_100km"] = round(total_liters / total_km * 100, 2) if total_km > 0 else 0
+        return analytics
+
+    def all_drivers_summary(self, start_date=None, end_date=None):
+        summary = []
+        for driver in self.drivers():
+            analytics = self.driver_analytics(driver["id"], start_date, end_date)
+            if analytics:
+                summary.append({
+                    "driver_id": driver["id"], "driver_name": analytics["driver_name"],
+                    "total_movements": analytics["total_movements"],
+                    "total_kilometers": analytics["total_kilometers"],
+                    "total_fuel_liters": analytics["total_fuel_liters"],
+                    "total_fuel_cost": analytics["total_fuel_cost"],
+                    "avg_consumption": analytics["avg_consumption_km_per_liter"],
+                    "avg_cost_per_km": analytics["avg_cost_per_km"],
+                })
+        return sorted(summary, key=lambda item: item["total_kilometers"], reverse=True)
     def create_vehicle(self, plate, brand=None, vtype=None, purpose=None, photo_path=None):
         return self.api.create_record("vehicles", {
             "plate": plate, "brand": brand, "vtype": vtype,

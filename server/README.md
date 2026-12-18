@@ -38,3 +38,12 @@ Every successful create/update increments `app_metadata.data_version` in the sam
 
 ## Not yet production-ready
 No live PostgreSQL integration test or import has been performed. The API tests still need to be run against a provisioned test database. The Tkinter GUI is not connected yet. Authentication rate limiting, audit logging, backups/restore tests, deployment as a Windows service, and end-to-end concurrency tests remain before go-live.
+
+
+## Administrator user management API
+- `GET /api/v1/admin/users`: list usernames, roles, active state and creation date. Password hashes are never returned.
+- `POST /api/v1/admin/users`: create an account with a password of at least 12 characters and one of the roles `admin`, `operator` or `viewer`.
+- `PATCH /api/v1/admin/users/{id}`: update role, active state or reset password.
+- All three endpoints require the `admin` role. Passwords are hashed with Argon2 before storage.
+- The API serializes administrator changes and prevents deactivating/demoting the last active administrator. An administrator also cannot change their own role or deactivate their own account.
+- The desktop API client has corresponding methods. A dedicated user-management screen is not yet connected to the Tkinter GUI.

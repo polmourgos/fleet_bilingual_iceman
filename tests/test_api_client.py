@@ -77,3 +77,42 @@ def test_list_records_sends_limit_and_offset(monkeypatch):
     client = FleetApiClient("http://127.0.0.1:8000")
     assert client.list_records("vehicles", limit=50, offset=100) == [{"id": 1}]
     assert captured["url"].endswith("/api/v1/vehicles?limit=50&offset=100")
+
+
+
+def test_failed_relogin_clears_previous_session(monkeypatch):
+    import urllib.error
+    import client.api_client as module
+
+    def fake_urlopen(request, timeout):
+        if request.full_url.endswith("/api/v1/auth/login"):
+            raise urllib.error.HTTPError(
+                request.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"detail":"bad login"}')
+            )
+        return FakeResponse({"status": "ok", "database": "connected"})
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", fake_urlopen)
+    client = FleetApiClient("http://127.0.0.1:8000")
+    client._token = "old-token"
+    client._username = "old-user"
+    client._role = "admin"
+
+    with pytest.raises(ApiError):
+        client.login("wrong", "password")
+
+    assert not client.authenticated
+    assert client.username is None
+    assert client.role is None
+
+
+def test_login_rejects_malformed_server_response(monkeypatch):
+    import client.api_client as module
+    monkeypatch.setattr(
+        module.urllib.request, "urlopen",
+        lambda request, timeout: FakeResponse({"access_token": "token", "role": "root"}),
+    )
+    client = FleetApiClient("http://127.0.0.1:8000")
+    with pytest.raises(ApiError) as error:
+        client.login("user", "password")
+    assert error.value.status_code == 502
+    assert not client.authenticated

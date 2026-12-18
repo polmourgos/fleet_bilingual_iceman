@@ -4243,17 +4243,28 @@ class FleetManagerImproved(ValidationMixin):
                 stats_content += f"Σκοπός: {vehicle_info[2] or 'Δεν έχει οριστεί'}\n\n"
             
             # Movement statistics
-            self.db.cursor.execute("""
-                SELECT COUNT(*) as total_movements,
-                       SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)) as total_km,
-                       AVG(COALESCE(end_km, 0) - COALESCE(start_km, 0)) as avg_km,
-                       MIN(start_km) as min_km,
-                       MAX(COALESCE(end_km, start_km)) as max_km
-                FROM movements m
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE v.plate = ? AND m.end_km IS NOT NULL
-            """, (plate,))
-            movement_stats = self.db.cursor.fetchone()
+            if self.lan_repository:
+                vehicle = self.lan_repository.vehicle_by_plate(plate)
+                vehicle_movements = [row for row in self.lan_repository.movements() if vehicle and row.get("vehicle_id") == vehicle["id"]]
+                completed = [row for row in vehicle_movements if row.get("end_km") is not None]
+                distances = [(row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed]
+                total_movements, total_km = len(completed), sum(distances)
+                avg_km = total_km / total_movements if total_movements else 0
+                starts = [row.get("start_km") for row in completed if row.get("start_km") is not None]
+                ends = [row.get("end_km") for row in completed if row.get("end_km") is not None]
+                movement_stats = (total_movements, total_km, avg_km, min(starts) if starts else 0, max(ends) if ends else 0)
+                active_movements = sum(1 for row in vehicle_movements if row.get("end_km") is None)
+            else:
+                self.db.cursor.execute("""
+                    SELECT COUNT(*), SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)),
+                           AVG(COALESCE(end_km, 0) - COALESCE(start_km, 0)), MIN(start_km), MAX(COALESCE(end_km, start_km))
+                    FROM movements m JOIN vehicles v ON m.vehicle_id = v.id
+                    WHERE v.plate = ? AND m.end_km IS NOT NULL
+                """, (plate,))
+                movement_stats = self.db.cursor.fetchone()
+                self.db.cursor.execute("""SELECT COUNT(*) FROM movements m JOIN vehicles v ON m.vehicle_id = v.id
+                    WHERE v.plate = ? AND m.end_km IS NULL""", (plate,))
+                active_movements = self.db.cursor.fetchone()[0] or 0
             if movement_stats:
                 total_movements = movement_stats[0] or 0
                 total_km = movement_stats[1] or 0
@@ -4264,13 +4275,6 @@ class FleetManagerImproved(ValidationMixin):
                 stats_content += f"Συνολικά Χιλιόμετρα: {total_km:.1f} χλμ\n"
                 stats_content += f"Μέσος Όρος Χλμ/Κίνηση: {avg_km:.1f} χλμ\n"
                 stats_content += f"Από Χλμ: {min_km:.0f} έως {max_km:.0f}\n\n"
-            # Active movements (not returned)
-            self.db.cursor.execute("""
-                SELECT COUNT(*) FROM movements m
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE v.plate = ? AND m.end_km IS NULL
-            """, (plate,))
-            active_movements = self.db.cursor.fetchone()[0] or 0
             stats_content += f"Ενεργές κινήσεις: {active_movements}\n\n"
 
             stats_text.insert(tk.END, stats_content)

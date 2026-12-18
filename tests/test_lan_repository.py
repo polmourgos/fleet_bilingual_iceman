@@ -140,3 +140,39 @@ def test_repository_updates_vehicle_and_driver_by_server_id():
         ("update", "vehicles", 4, {"plate": "NEW-123", "brand": "Iveco"}),
         ("update", "drivers", 8, {"notes": "Ενημερωμένες σημειώσεις"}),
     ]
+
+
+def test_repository_builds_dropdown_choices_with_server_ids():
+    api = FakeApi()
+    api.rows["vehicles"] = [
+        {"id": 9, "plate": "ΖΖΖ-999"},
+        {"id": 4, "plate": "ABC-123"},
+    ]
+    api.rows["drivers"] = [
+        {"id": 8, "name": "Νίκος", "surname": "Παπαδόπουλος"},
+        {"id": 7, "name": "Αλέξης", "surname": "Άλφα"},
+    ]
+    repo = LanFleetRepository(api)
+
+    assert repo.vehicle_choices() == {"ABC-123": 4, "ΖΖΖ-999": 9}
+    assert repo.driver_choices() == {
+        "Αλέξης Άλφα": 7,
+        "Νίκος Παπαδόπουλος": 8,
+    }
+
+
+def test_repository_checks_active_vehicle_movements_and_local_photo_path():
+    api = FakeApi()
+    api.rows["vehicles"] = [
+        {"id": 4, "plate": "ABC-123", "photo_path": "images/abc.jpg"}
+    ]
+    api.rows["movements"] = [
+        {"id": 1, "vehicle_id": 4, "end_km": None},
+        {"id": 2, "vehicle_id": 9, "end_km": 100},
+    ]
+    repo = LanFleetRepository(api)
+
+    assert repo.is_vehicle_active(4) is True
+    assert repo.is_vehicle_active(9) is False
+    assert repo.vehicle_photo_path("abc-123") == "images/abc.jpg"
+    assert repo.vehicle_photo_path("missing") is None

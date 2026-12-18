@@ -820,7 +820,10 @@ class FleetManagerImproved(ValidationMixin):
         self.mov_route_entry = mk_entry(2, 1, padx_r)
 
         mk_label(tr("field_purpose", self.language), 2, 2)
-        self.purpose_options = self.db.get_purpose_names(active_only=True)
+        self.purpose_options = (
+            [row.get("name", "") for row in self.lan_repository.purposes(active_only=True)]
+            if self.lan_repository else self.db.get_purpose_names(active_only=True)
+        )
         self.mov_purpose_combobox = SearchableCombobox(form_container, values=self.purpose_options, font=FONT_NORMAL,
                                                        width=30, placeholder=tr("select_purpose", self.language),
                                                        theme=self.current_theme)
@@ -4306,32 +4309,37 @@ class FleetManagerImproved(ValidationMixin):
         if hasattr(self, 'mov_purpose_combobox'):
             self.mov_purpose_combobox.set("")
             # Επαναφόρτωση όλων των σκοπών
-            self.mov_purpose_combobox.set_values(self.db.get_purpose_names(active_only=True))
+            purpose_values = (
+                [row.get("name", "") for row in self.lan_repository.purposes(active_only=True)]
+                if self.lan_repository else self.db.get_purpose_names(active_only=True)
+            )
+            self.mov_purpose_combobox.set_values(purpose_values)
     
     def _auto_fill_last_km(self, *args):
-        """Auto-fill last recorded kilometers for selected vehicle"""
+        """Auto-fill last recorded kilometers for selected vehicle."""
         vehicle = self.mov_vehicle_combo.get()
         if not vehicle:
             return
-        
         vehicle_id = self._get_vehicle_id(vehicle)
         if not vehicle_id:
             return
-        
         try:
-            self.db.cursor.execute("""
-                SELECT MAX(COALESCE(end_km, start_km)) 
-                FROM movements 
-                WHERE vehicle_id = ? AND (end_km IS NOT NULL OR start_km IS NOT NULL)
-            """, (vehicle_id,))
-            
-            result = self.db.cursor.fetchone()
-            if result and result[0]:
-                self.mov_start_km_var.set(str(result[0]))
+            if self.lan_repository:
+                latest_km = self.lan_repository.latest_vehicle_km(vehicle_id)
+            else:
+                self.db.cursor.execute("""
+                    SELECT MAX(COALESCE(end_km, start_km))
+                    FROM movements
+                    WHERE vehicle_id = ? AND (end_km IS NOT NULL OR start_km IS NOT NULL)
+                """, (vehicle_id,))
+                result = self.db.cursor.fetchone()
+                latest_km = result[0] if result else None
+            if latest_km is not None:
+                self.mov_start_km_var.set(str(latest_km))
                 self.status_bar.set_status(f"Αυτόματη συμπλήρωση χιλιομέτρων για {vehicle}")
         except Exception as e:
             logging.error(f"Error auto-filling km: {e}")
-    
+            messagebox.showerror(tr("general_error_title", self.language), f"Αδυναμία ανάγνωσης τελευταίων χιλιομέτρων: {str(e)}")
     def _browse_movement_documents(self):
         """Browse and view movement documents organized by year/month"""
         base_dir = os.getcwd()

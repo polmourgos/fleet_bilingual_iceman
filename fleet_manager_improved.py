@@ -2627,57 +2627,71 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showerror(tr("general_error_title", self.language), tr("invalid_vehicle", self.language))
                 return
             
-            # Check tank level
-            self.db.cursor.execute("SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank")
-            current_level = self.db.cursor.fetchone()[0] or 0
-            
-            if current_level < liters:
-                if not ConfirmDialog(
-                    self.root,
-                    "⚠️ Προειδοποίηση Δεξαμενής",
-                    f"Δεν υπάρχουν αρκετά καύσιμα στη δεξαμενή!\n\nΔιαθέσιμα: {current_level:.1f}L\nΑπαιτούνται: {liters:.1f}L\n\nΘέλετε να συνεχίσετε;"
-                ).show():
-                    return
-            
-            # Add fuel record
-            self.db.cursor.execute("""
-                INSERT INTO fuel (vehicle_id, driver_id, date, liters, mileage, cost)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (vehicle_id, driver_id, date, liters, mileage, cost))
-            
-            # Update tank
-            self.db.cursor.execute("""
-                INSERT INTO tank (date, liters, type, notes)
-                VALUES (?, ?, 'consume', ?)
-            """, (date, liters, f"Ανεφοδιασμός {vehicle}"))
-            
-            # Update pump reading if provided
-            if pump_reading_str:
-                try:
-                    new_pump_reading = float(pump_reading_str)
-                    current_pump_reading = self.db.get_pump_reading()
-                    
-                    if new_pump_reading >= current_pump_reading:
-                        calculated_liters = new_pump_reading - current_pump_reading
-                        
-                        # Check if pump liters match fuel liters (with small tolerance)
-                        if abs(calculated_liters - liters) <= 1.0:  # 1L tolerance
-                            self.db.update_pump_reading(
-                                new_pump_reading, 
-                                calculated_liters,
-                                vehicle, 
-                                driver,
-                                f"Ανεφοδιασμός {vehicle} - {liters:.1f}L"
-                            )
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                tank_rows = self.lan_repository.tank_entries()
+                current_level = sum(
+                    (row.get("liters") or 0) * (1 if row.get("type") == "fill" else -1)
+                    for row in tank_rows
+                )
+                allow_insufficient = False
+                if current_level < liters:
+                    allow_insufficient = ConfirmDialog(
+                        self.root,
+                        "⚠️ Προειδοποίηση Δεξαμενής",
+                        f"Δεν υπάρχουν αρκετά καύσιμα στη δεξαμενή!\n\nΔιαθέσιμα: {current_level:.1f}L\nΑπαιτούνται: {liters:.1f}L\n\nΘέλετε να συνεχίσετε;"
+                    ).show()
+                    if not allow_insufficient:
+                        return
+                new_pump_reading = None
+                if pump_reading_str:
+                    try:
+                        new_pump_reading = float(pump_reading_str)
+                        if new_pump_reading < 0:
+                            raise ValueError("Η μέτρηση αντλίας δεν μπορεί να είναι αρνητική")
+                    except ValueError:
+                        messagebox.showerror(tr("general_error_title", self.language), tr("pump_invalid_number", self.language))
+                        return
+                self.lan_repository.create_fuel_transaction(
+                    vehicle_id, driver_id, date, liters, mileage, cost,
+                    pump_reading=new_pump_reading,
+                    allow_insufficient_tank=allow_insufficient,
+                )
+            else:
+                # Local SQLite workflow remains unchanged.
+                self.db.cursor.execute("SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank")
+                current_level = self.db.cursor.fetchone()[0] or 0
+                if current_level < liters:
+                    if not ConfirmDialog(
+                        self.root,
+                        "⚠️ Προειδοποίηση Δεξαμενής",
+                        f"Δεν υπάρχουν αρκετά καύσιμα στη δεξαμενή!\n\nΔιαθέσιμα: {current_level:.1f}L\nΑπαιτούνται: {liters:.1f}L\n\nΘέλετε να συνεχίσετε;"
+                    ).show():
+                        return
+                self.db.cursor.execute("""
+                    INSERT INTO fuel (vehicle_id, driver_id, date, liters, mileage, cost)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, (vehicle_id, driver_id, date, liters, mileage, cost))
+                self.db.cursor.execute("""
+                    INSERT INTO tank (date, liters, type, notes)
+                    VALUES (?, ?, 'consume', ?)
+                """, (date, liters, f"Ανεφοδιασμός {vehicle}"))
+                if pump_reading_str:
+                    try:
+                        new_pump_reading = float(pump_reading_str)
+                        current_pump_reading = self.db.get_pump_reading()
+                        if new_pump_reading >= current_pump_reading:
+                            calculated_liters = new_pump_reading - current_pump_reading
+                            if abs(calculated_liters - liters) <= 1.0:
+                                self.db.update_pump_reading(new_pump_reading, calculated_liters, vehicle, driver, f"Ανεφοδιασμός {vehicle} - {liters:.1f}L")
+                            else:
+                                logging.warning(f"Pump reading mismatch: pump={calculated_liters:.1f}L, fuel={liters:.1f}L")
                         else:
-                            logging.warning(f"Pump reading mismatch: pump={calculated_liters:.1f}L, fuel={liters:.1f}L")
-                    else:
-                        logging.warning(f"New pump reading ({new_pump_reading}) is less than current ({current_pump_reading})")
-                        
-                except ValueError:
-                    logging.warning(f"Invalid pump reading: {pump_reading_str}")
-            
-            self.db.conn.commit()
+                            logging.warning(f"New pump reading ({new_pump_reading}) is less than current ({current_pump_reading})")
+                    except ValueError:
+                        logging.warning(f"Invalid pump reading: {pump_reading_str}")
+                self.db.conn.commit()
             self._clear_fuel_form()
             self._load_fuel()
             self._update_tank_level()

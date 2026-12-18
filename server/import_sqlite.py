@@ -77,7 +77,7 @@ def import_data(source_path):
                     continue
                 names = ", ".join(f'"{c}"' for c in columns)
                 placeholders = ", ".join(["%s"] * len(columns))
-                target.executemany(
+                target.cursor().executemany(
                     f'INSERT INTO "{table}" ({names}) VALUES ({placeholders})', rows
                 )
 

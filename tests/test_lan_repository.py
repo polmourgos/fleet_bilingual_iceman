@@ -234,3 +234,30 @@ def test_repository_lists_and_creates_tank_entries():
         "date": "2026-12-18", "liters": 500, "type": "fill",
         "notes": "Νέος ανεφοδιασμός",
     })
+
+def test_repository_creates_atomic_fuel_transaction_and_reads_shared_pump_counter():
+    class FuelApi(FakeApi):
+        def create_fuel_transaction(self, values):
+            self.calls.append(("fuel_transaction", values))
+            return {"fuel": {"id": 50}, "tank_balance": 200, "pump_updated": True}
+        def update_pump_reading(self, new_reading, notes=None):
+            self.calls.append(("pump_reading", new_reading, notes))
+            return {"current_reading": new_reading, "liters_dispensed": 10}
+    api = FuelApi()
+    api.rows["settings"] = [{"setting_name": "pump_current_reading", "setting_value": "1768782"}]
+    repo = LanFleetRepository(api)
+    assert repo.current_pump_reading() == 1768782
+    result = repo.create_fuel_transaction(4, 8, "2026-12-18", 25, 12000, 50, 1768807)
+    assert result["fuel"]["id"] == 50
+    assert api.calls[-1] == ("fuel_transaction", {
+        "vehicle_id": 4, "driver_id": 8, "date": "2026-12-18",
+        "liters": 25, "mileage": 12000, "cost": 50,
+        "allow_insufficient_tank": False, "pump_reading": 1768807,
+    })
+    assert repo.update_pump_reading(1768817, "Έλεγχος")["liters_dispensed"] == 10
+
+
+def test_repository_requires_shared_pump_setting():
+    import pytest
+    with pytest.raises(ValueError, match="δεν έχει ρυθμιστεί"):
+        LanFleetRepository(FakeApi()).current_pump_reading()

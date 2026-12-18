@@ -2119,6 +2119,9 @@ class FleetManagerImproved(ValidationMixin):
                 self.lan_repository.create_vehicle(
                     validated_plate, brand, vtype, purpose, None
                 )
+                from client.local_assets import set_vehicle_photo
+                if photo_path:
+                    set_vehicle_photo(validated_plate, photo_path)
             else:
                 self.db.cursor.execute("""
                     INSERT INTO vehicles (plate, brand, vtype, purpose, photo_path)
@@ -2173,6 +2176,10 @@ class FleetManagerImproved(ValidationMixin):
                     record["id"], plate=validated_plate, brand=brand,
                     vtype=vtype, purpose=purpose, photo_path=None
                 )
+                from client.local_assets import rename_vehicle_photo, set_vehicle_photo
+                rename_vehicle_photo(old_plate, validated_plate)
+                if photo_path:
+                    set_vehicle_photo(validated_plate, photo_path)
             else:
                 self.db.cursor.execute("""
                     UPDATE vehicles
@@ -2260,7 +2267,8 @@ class FleetManagerImproved(ValidationMixin):
             # Get photo path
             try:
                 if self.lan_repository:
-                    photo_path = self.lan_repository.vehicle_photo_path(values[0])
+                    from client.local_assets import get_vehicle_photo
+                    photo_path = get_vehicle_photo(values[0])
                 else:
                     self.db.cursor.execute(
                         "SELECT photo_path FROM vehicles WHERE plate = ?", (values[0],)

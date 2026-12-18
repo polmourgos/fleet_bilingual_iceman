@@ -30,6 +30,10 @@ class FakeApi:
         self.calls.append(("update", resource, record_id, values))
         return {"id": record_id, **values}
 
+    def create_fuel_transaction(self, values):
+        self.calls.append(("fuel_transaction", values))
+        return {"fuel": {"id": 99}, **values}
+
 
 def test_repository_lists_shared_records_as_dicts():
     api = FakeApi()
@@ -64,7 +68,8 @@ def test_repository_routes_mutations_to_api_not_local_sql():
     assert api.calls[0][0:2] == ("create", "vehicles")
     assert api.calls[1][0:2] == ("create", "movements")
     assert api.calls[2] == ("update", "movements", 99, {"end_km": 12100})
-    assert api.calls[3][0:2] == ("create", "fuel")
+    assert api.calls[3][0] == "fuel_transaction"
+    assert api.calls[3][1]["vehicle_id"] == 4
 
 
 def test_repository_rejects_non_list_api_response():

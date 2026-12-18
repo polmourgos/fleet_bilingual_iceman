@@ -323,3 +323,41 @@ def test_repository_calculates_shared_driver_analytics_and_summary():
     summary = repo.all_drivers_summary()
     assert [row["driver_id"] for row in summary] == [8, 9]
     assert repo.driver_analytics(999) is None
+
+def test_repository_calculates_vehicle_statistics_from_shared_records():
+    api = FakeApi()
+    api.rows["vehicles"] = [{"id": 4, "plate": "ABC-123", "brand": "Ford", "vtype": "Van", "purpose": "Service"}]
+    api.rows["movements"] = [
+        {"id": 1, "vehicle_id": 4, "start_km": 100, "end_km": 150},
+        {"id": 2, "vehicle_id": 4, "start_km": 160, "end_km": 210},
+        {"id": 3, "vehicle_id": 4, "start_km": 220, "end_km": None},
+        {"id": 4, "vehicle_id": 9, "start_km": 5, "end_km": 10},
+    ]
+    result = LanFleetRepository(api).vehicle_statistics("ABC-123")
+    assert result["vehicle"]["brand"] == "Ford"
+    assert result["total_movements"] == 2
+    assert result["total_km"] == 100
+    assert result["average_km"] == 50
+    assert result["min_start_km"] == 100
+    assert result["max_end_km"] == 210
+    assert result["active_movements"] == 1
+    assert LanFleetRepository(api).vehicle_statistics("MISSING") is None
+
+
+def test_repository_returns_vehicle_fuel_history_with_driver_names():
+    import pytest
+    api = FakeApi()
+    api.rows["vehicles"] = [{"id": 4, "plate": "ABC-123"}]
+    api.rows["drivers"] = [{"id": 8, "name": "Νίκος", "surname": "Παπαδόπουλος"}]
+    api.rows["fuel"] = [
+        {"id": 2, "vehicle_id": 4, "driver_id": 8, "date": "2026-12-18", "liters": 20, "mileage": 1200, "cost": 30},
+        {"id": 1, "vehicle_id": 4, "driver_id": 8, "date": "2026-12-17", "liters": 10, "mileage": 1100, "cost": 15},
+    ]
+    repo = LanFleetRepository(api)
+    assert repo.vehicle_fuel_history("ABC-123") == [
+        ("2026-12-18", "Νίκος Παπαδόπουλος", 20, 1200, 30),
+        ("2026-12-17", "Νίκος Παπαδόπουλος", 10, 1100, 15),
+    ]
+    api.rows["fuel"][0]["driver_id"] = 999
+    with pytest.raises(ValueError, match="missing driver"):
+        repo.vehicle_fuel_history("ABC-123")

@@ -199,3 +199,62 @@ def update_extra_record(table: str, record_id: int, values: dict):
         if row is not None:
             _bump_version(conn)
         return row
+
+
+def create_fuel_transaction(values: dict):
+    """Atomically record vehicle fuel, tank consumption and an optional pump update."""
+    with connect() as conn:
+        # Serialize all tank balance mutations so concurrent refills/dispenses cannot
+        # both validate against the same stale balance.
+        conn.execute("LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE")
+        vehicle = conn.execute("SELECT plate FROM vehicles WHERE id = %s", (values["vehicle_id"],)).fetchone()
+        driver = conn.execute("SELECT name, surname FROM drivers WHERE id = %s", (values["driver_id"],)).fetchone()
+        if vehicle is None or driver is None:
+            return None, "vehicle_or_driver_not_found"
+        balance_row = conn.execute(
+            "SELECT COALESCE(SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END), 0) AS balance FROM tank"
+        ).fetchone()
+        tank_balance = float(balance_row["balance"] or 0)
+        liters = float(values["liters"])
+        if tank_balance < liters and not values.get("allow_insufficient_tank", False):
+            return None, "insufficient_tank"
+        fuel = conn.execute(
+            """INSERT INTO fuel (vehicle_id, driver_id, date, liters, mileage, cost)
+               VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
+            (values["vehicle_id"], values["driver_id"], values["date"], liters,
+             values.get("mileage"), values.get("cost", 0)),
+        ).fetchone()
+        tank = conn.execute(
+            """INSERT INTO tank (date, liters, type, notes)
+               VALUES (%s, %s, 'consume', %s) RETURNING *""",
+            (values["date"], liters, f"Ανεφοδιασμός {vehicle['plate']}"),
+        ).fetchone()
+        pump_updated = False
+        current_reading = None
+        if values.get("pump_reading") is not None:
+            setting = conn.execute(
+                "SELECT id, setting_value FROM system_settings WHERE setting_name = %s FOR UPDATE",
+                ("pump_current_reading",),
+            ).fetchone()
+            if setting is None:
+                return None, "pump_setting_missing"
+            current_reading = float(setting["setting_value"] or 0)
+            new_reading = float(values["pump_reading"])
+            delta = new_reading - current_reading
+            if delta >= 0 and abs(delta - liters) <= 1.0:
+                conn.execute(
+                    """INSERT INTO pump (date, reading, liters_dispensed, vehicle_plate, driver_name, notes)
+                       VALUES (%s, %s, %s, %s, %s, %s)""",
+                    (values["date"], new_reading, delta, vehicle["plate"],
+                     f"{driver['name']} {driver['surname']}", f"Ανεφοδιασμός {vehicle['plate']} - {liters:.1f}L"),
+                )
+                conn.execute(
+                    "UPDATE system_settings SET setting_value = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                    (str(new_reading), setting["id"]),
+                )
+                pump_updated = True
+        _bump_version(conn)
+        return {
+            "fuel": fuel, "tank": tank, "tank_balance": tank_balance - liters,
+            "pump_updated": pump_updated, "pump_current_reading": current_reading,
+        }, None

@@ -4,9 +4,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from psycopg import IntegrityError
 from .db import connect
-from .security import create_access_token, decode_access_token, verify_password
+from .security import create_access_token, decode_access_token, verify_password, hash_password
 from . import services
-from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, FuelTransactionCreate, TankCreate, TankUpdate, PumpCreate, PumpReadingUpdate, PurposeCreate, PurposeUpdate, SettingUpdate)
+from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, FuelTransactionCreate, TankCreate, TankUpdate, PumpCreate, PumpReadingUpdate, PurposeCreate, PurposeUpdate, SettingUpdate, AdminUserCreate, AdminUserUpdate)
 
 app = FastAPI(title="Fleet Manager LAN API", version="0.3.0")
 bearer = HTTPBearer(auto_error=False)
@@ -334,3 +334,93 @@ def list_settings(limit: int = Query(default=200, ge=1, le=500), offset: int = Q
 @app.patch("/api/v1/settings/{record_id}")
 def update_setting(record_id: int, payload: SettingUpdate, user=Depends(require_roles("admin"))):
     return _extra_update("system_settings", record_id, payload)
+
+
+# Administrator-only user management. Password hashes are never returned.
+def _public_user(row):
+    return {
+        "id": row["id"], "username": row["username"],
+        "role": row["role"], "active": row["active"],
+        "created_at": row["created_at"],
+    }
+
+
+@app.get("/api/v1/admin/users")
+def list_admin_users(user=Depends(require_roles("admin"))):
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id, username, role, active, created_at FROM app_users ORDER BY username"
+        ).fetchall()
+    return [_public_user(row) for row in rows]
+
+
+@app.post("/api/v1/admin/users", status_code=201)
+def create_admin_user(payload: AdminUserCreate, user=Depends(require_roles("admin"))):
+    try:
+        password_hash = hash_password(payload.password)
+        with connect() as conn:
+            row = conn.execute(
+                """INSERT INTO app_users(username, password_hash, role)
+                   VALUES (%s, %s, %s)
+                   RETURNING id, username, role, active, created_at""",
+                (payload.username, password_hash, payload.role),
+            ).fetchone()
+    except IntegrityError:
+        raise HTTPException(status_code=409, detail="Username already exists")
+    return _public_user(row)
+
+
+@app.patch("/api/v1/admin/users/{user_id}")
+def update_admin_user(user_id: int, payload: AdminUserUpdate,
+                      user=Depends(require_roles("admin"))):
+    changes = payload.model_dump(exclude_unset=True)
+    with connect() as conn:
+        # Serialize administrator changes so concurrent requests cannot remove
+        # the last active administrator.
+        conn.execute("LOCK TABLE app_users IN SHARE ROW EXCLUSIVE MODE")
+        existing = conn.execute(
+            "SELECT id, username, role, active FROM app_users WHERE id = %s FOR UPDATE",
+            (user_id,),
+        ).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        new_role = changes.get("role", existing["role"])
+        new_active = changes.get("active", existing["active"])
+        is_self = existing["username"] == user["username"]
+        if is_self and (new_role != existing["role"] or new_active != existing["active"]):
+            raise HTTPException(status_code=409, detail="You cannot change your own role or deactivate your own account")
+
+        if existing["role"] == "admin" and existing["active"] and (
+            new_role != "admin" or not new_active
+        ):
+            active_admins = conn.execute(
+                "SELECT COUNT(*) AS total FROM app_users WHERE role = 'admin' AND active = TRUE"
+            ).fetchone()["total"]
+            if active_admins <= 1:
+                raise HTTPException(status_code=409, detail="At least one active administrator must remain")
+
+        assignments = []
+        values = []
+        if "role" in changes:
+            assignments.append("role = %s")
+            values.append(new_role)
+        if "active" in changes:
+            assignments.append("active = %s")
+            values.append(new_active)
+        if "password" in changes:
+            assignments.append("password_hash = %s")
+            values.append(hash_password(changes["password"]))
+        if assignments:
+            values.append(user_id)
+            row = conn.execute(
+                f"UPDATE app_users SET {', '.join(assignments)} WHERE id = %s "
+                "RETURNING id, username, role, active, created_at",
+                tuple(values),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT id, username, role, active, created_at FROM app_users WHERE id = %s",
+                (user_id,),
+            ).fetchone()
+    return _public_user(row)

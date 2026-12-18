@@ -65,3 +65,11 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Tank history is loaded from shared PostgreSQL records in LAN mode.
 - Tank level and available-capacity calculations use the full paginated shared tank history; no local SQLite read is used on these migrated paths.
 - The tank screen remains preparatory: LAN startup stays blocked until fuel/pump workflows, remaining screens, reports, authentication lifecycle, sync callbacks and two-client verification are complete.
+
+## Fuel and pump screen LAN integration progress
+- Fuel list and vehicle/driver dropdowns now read the central shared records in LAN mode.
+- Fuel entry uses one dedicated API transaction that inserts the vehicle fuel record and matching tank consumption together.
+- The server serializes tank-balance mutations and validates the balance again at commit time; an authorized user may confirm an insufficient balance, matching the existing local workflow.
+- Optional pump readings update the shared pump history and current counter in the same transaction only when the meter delta matches the fuel amount within the legacy 1-litre tolerance.
+- Manual pump-counter updates use a row-locked server operation; pump history and current counter display are shared across clients.
+- Local SQLite behavior remains unchanged. LAN startup remains blocked pending migration of remaining screens, reports, auth/session lifecycle, sync integration and two-client verification.

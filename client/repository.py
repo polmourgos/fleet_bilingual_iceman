@@ -4,7 +4,15 @@ This module deliberately exposes domain operations instead of pretending that
 PostgreSQL is a SQLite cursor. The Tkinter UI can migrate screen-by-screen to
 this interface while keeping PDF, printer, photo and export files local.
 """
+import unicodedata
+
 from client.api_client import FleetApiClient
+
+
+def _normalize_lookup(value):
+    """Normalize text consistently for case- and accent-insensitive lookups."""
+    text = unicodedata.normalize("NFKD", str(value or "").casefold())
+    return "".join(char for char in text if not unicodedata.combining(char)).strip()
 
 
 class LanFleetRepository:
@@ -50,18 +58,18 @@ class LanFleetRepository:
         return self._records(self.api.list_records("settings"))
 
     def vehicle_id_by_plate(self, plate):
-        target = str(plate).strip().casefold()
+        target = _normalize_lookup(plate)
         for row in self.vehicles():
-            if str(row.get("plate", "")).strip().casefold() == target:
+            if _normalize_lookup(row.get("plate", "")) == target:
                 return row["id"]
         return None
 
     def driver_id_by_name(self, name, surname):
-        target = (str(name).strip().casefold(), str(surname).strip().casefold())
+        target = (_normalize_lookup(name), _normalize_lookup(surname))
         for row in self.drivers():
             candidate = (
-                str(row.get("name", "")).strip().casefold(),
-                str(row.get("surname", "")).strip().casefold(),
+                _normalize_lookup(row.get("name", "")),
+                _normalize_lookup(row.get("surname", "")),
             )
             if candidate == target:
                 return row["id"]

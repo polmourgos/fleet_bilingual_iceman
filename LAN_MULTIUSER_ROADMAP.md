@@ -58,3 +58,10 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Purpose dropdown loading and last-known vehicle mileage lookup now have repository-backed paths.
 - The movement PDF/document generation remains a local workstation operation.
 - These changes are preparatory only: startup is still blocked in LAN mode, and the complete GUI has not yet been run against a live server or two clients.
+
+
+## Tank screen LAN integration progress
+- Tank refill entries are now created through the central LAN repository, with the original SQLite path preserved for local mode.
+- Tank history is loaded from shared PostgreSQL records in LAN mode.
+- Tank level and available-capacity calculations use the full paginated shared tank history; no local SQLite read is used on these migrated paths.
+- The tank screen remains preparatory: LAN startup stays blocked until fuel/pump workflows, remaining screens, reports, authentication lifecycle, sync callbacks and two-client verification are complete.

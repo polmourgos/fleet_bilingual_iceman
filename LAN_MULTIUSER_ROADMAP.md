@@ -79,3 +79,9 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Adding, editing, deactivating and restoring purposes now use authenticated repository operations in LAN mode; local SQLite behavior is unchanged.
 - Purpose dropdowns in the movement and vehicle screens refresh from active shared purposes.
 - LAN startup remains blocked pending the remaining settings, reporting/analytics and application lifecycle migrations.
+
+## Reporting and dashboard LAN integration progress
+- Movement and fuel CSV exports now assemble their joined rows from the shared API records in LAN mode; local SQLite exports remain unchanged.
+- Monthly vehicle report calculations now use central vehicle, movement and fuel records in LAN mode, preserving the existing completed-movement and date filters.
+- Dashboard statistics now calculate fleet totals, current-month movements/kilometres/fuel, active movements, tank balance and top five vehicles from shared records in LAN mode.
+- Remaining reporting work includes the full multi-sheet Excel export, other detailed vehicle/driver reports and analytics paths. LAN startup remains blocked.

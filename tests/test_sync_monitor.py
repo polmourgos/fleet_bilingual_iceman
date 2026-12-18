@@ -21,7 +21,10 @@ class FakeRoot:
 class FakeApi:
     def __init__(self):
         self.version = 1
+        self.error = None
     def sync_version(self):
+        if self.error:
+            raise self.error
         return self.version
 
 
@@ -57,4 +60,4 @@ def test_sync_monitor_stops_after_unauthorized_session_error():
     root.run_next()
     assert not monitor.running
     assert len(errors) == 1
-    assert root.pending == {}
+    assert not root.callbacks

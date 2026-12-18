@@ -49,3 +49,12 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - The adapter fails visibly if a movement references a missing vehicle or driver rather than silently hiding inconsistent data.
 - Repository tests cover active/completed row mapping and missing references.
 - The existing Tkinter movement screen is not yet fully switched to this adapter; keep LAN startup blocked until the GUI integration and tests are completed.
+
+
+## Movement screen integration progress
+- Movement list loading now has a LAN repository path while preserving the original SQLite path for local mode.
+- New movements can be created through the API; the PostgreSQL sequence assigns the unique movement number centrally.
+- Closing an active movement in LAN mode updates by the stable server record ID stored in the Treeview tag, not by its formatted display number.
+- Purpose dropdown loading and last-known vehicle mileage lookup now have repository-backed paths.
+- The movement PDF/document generation remains a local workstation operation.
+- These changes are preparatory only: startup is still blocked in LAN mode, and the complete GUI has not yet been run against a live server or two clients.

@@ -3790,39 +3790,50 @@ class FleetManagerImproved(ValidationMixin):
         """Get comprehensive monthly data for vehicles"""
         month_str = f"{year}-{month:02d}"
         
-        # Get movements data for the month
-        movements_query = """
-            SELECT v.plate, v.brand, v.vtype,
-                   COUNT(m.id) as total_movements,
-                   SUM(COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)) as total_km,
-                   MIN(m.start_km) as min_km,
-                   MAX(COALESCE(m.end_km, m.start_km)) as max_km
-            FROM vehicles v
-            LEFT JOIN movements m ON v.id = m.vehicle_id 
-                AND m.date LIKE ?
-                AND m.end_km IS NOT NULL
-            GROUP BY v.id, v.plate, v.brand, v.vtype
-            ORDER BY v.plate
-        """
-        
-        # Get fuel data for the month
-        fuel_query = """
-            SELECT v.plate,
-                   SUM(f.liters) as total_fuel,
-                   COUNT(f.id) as fuel_refills,
-                   AVG(f.liters) as avg_fuel_per_refill
-            FROM vehicles v
-            LEFT JOIN fuel f ON v.id = f.vehicle_id 
-                AND f.date LIKE ?
-            GROUP BY v.id, v.plate
-            ORDER BY v.plate
-        """
-        
-        self.db.cursor.execute(movements_query, (f"{month_str}%",))
-        movements_data = {row[0]: row for row in self.db.cursor.fetchall()}
-        
-        self.db.cursor.execute(fuel_query, (f"{month_str}%",))
-        fuel_data = {row[0]: row for row in self.db.cursor.fetchall()}
+        if self.lan_repository:
+            vehicles = self.lan_repository.vehicles()
+            movements = self.lan_repository.movements()
+            fuels = self.lan_repository.fuel_entries()
+            movements_data = {}
+            fuel_data = {}
+            for vehicle in vehicles:
+                plate = vehicle.get("plate", "")
+                related_movements = [
+                    row for row in movements
+                    if row.get("vehicle_id") == vehicle.get("id")
+                    and str(row.get("date") or "").startswith(month_str)
+                    and row.get("end_km") is not None
+                ]
+                km_values = [row.get("start_km") for row in related_movements if row.get("start_km") is not None]
+                km_ends = [row.get("end_km") if row.get("end_km") is not None else row.get("start_km") for row in related_movements]
+                total_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in related_movements)
+                movements_data[plate] = (plate, vehicle.get("brand"), vehicle.get("vtype"),
+                    len(related_movements), total_km, min(km_values) if km_values else 0,
+                    max(km_ends) if km_ends else 0)
+                related_fuel = [row for row in fuels if row.get("vehicle_id") == vehicle.get("id")
+                                and str(row.get("date") or "").startswith(month_str)]
+                liters = [float(row.get("liters") or 0) for row in related_fuel]
+                fuel_data[plate] = (plate, sum(liters), len(liters),
+                                    sum(liters) / len(liters) if liters else 0)
+        else:
+            # Get movements data for the month
+            movements_query = """
+                SELECT v.plate, v.brand, v.vtype, COUNT(m.id),
+                       SUM(COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)),
+                       MIN(m.start_km), MAX(COALESCE(m.end_km, m.start_km))
+                FROM vehicles v
+                LEFT JOIN movements m ON v.id = m.vehicle_id AND m.date LIKE ? AND m.end_km IS NOT NULL
+                GROUP BY v.id, v.plate, v.brand, v.vtype ORDER BY v.plate
+            """
+            fuel_query = """
+                SELECT v.plate, SUM(f.liters), COUNT(f.id), AVG(f.liters)
+                FROM vehicles v LEFT JOIN fuel f ON v.id = f.vehicle_id AND f.date LIKE ?
+                GROUP BY v.id, v.plate ORDER BY v.plate
+            """
+            self.db.cursor.execute(movements_query, (f"{month_str}%",))
+            movements_data = {row[0]: row for row in self.db.cursor.fetchall()}
+            self.db.cursor.execute(fuel_query, (f"{month_str}%",))
+            fuel_data = {row[0]: row for row in self.db.cursor.fetchall()}
         
         # Combine data
         combined_data = []

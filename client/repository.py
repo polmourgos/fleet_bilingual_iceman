@@ -248,6 +248,41 @@ class LanFleetRepository:
                     "avg_cost_per_km": analytics["avg_cost_per_km"],
                 })
         return sorted(summary, key=lambda item: item["total_kilometers"], reverse=True)
+    def vehicle_statistics(self, plate):
+        """Return vehicle profile and movement statistics from shared records."""
+        vehicle = self.vehicle_by_plate(plate)
+        if vehicle is None:
+            return None
+        rows = [row for row in self.movements() if row.get("vehicle_id") == vehicle.get("id")]
+        completed = [row for row in rows if row.get("end_km") is not None]
+        distances = [(row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed]
+        starts = [row.get("start_km") for row in completed if row.get("start_km") is not None]
+        ends = [row.get("end_km") for row in completed if row.get("end_km") is not None]
+        count, total_km = len(completed), sum(distances)
+        return {"vehicle": vehicle, "total_movements": count, "total_km": total_km,
+                "average_km": total_km / count if count else 0,
+                "min_start_km": min(starts) if starts else 0,
+                "max_end_km": max(ends) if ends else 0,
+                "active_movements": sum(1 for row in rows if row.get("end_km") is None)}
+
+    def vehicle_fuel_history(self, plate):
+        """Return fuel rows joined to driver display names for a vehicle."""
+        vehicle = self.vehicle_by_plate(plate)
+        if vehicle is None:
+            return None
+        drivers = {row.get("id"): row for row in self.drivers()}
+        rows = [row for row in self.fuel_entries() if row.get("vehicle_id") == vehicle.get("id")]
+        rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+        result = []
+        for row in rows:
+            driver = drivers.get(row.get("driver_id"))
+            if driver is None:
+                raise ValueError(f"Fuel record {row.get('id')} has a missing driver")
+            result.append((row.get("date", ""),
+                f"{driver.get('name', '')} {driver.get('surname', '')}".strip(),
+                row.get("liters") or 0, row.get("mileage"), row.get("cost") or 0))
+        return result
+
     def create_vehicle(self, plate, brand=None, vtype=None, purpose=None, photo_path=None):
         return self.api.create_record("vehicles", {
             "plate": plate, "brand": brand, "vtype": vtype,

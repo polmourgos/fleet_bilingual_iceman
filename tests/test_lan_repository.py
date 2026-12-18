@@ -69,7 +69,7 @@ def test_repository_routes_mutations_to_api_not_local_sql():
 
 def test_repository_rejects_non_list_api_response():
     class BadApi(FakeApi):
-        def list_records(self, resource, limit=200):
+        def list_records(self, resource, limit=200, offset=0):
             return {"unexpected": "object"}
     repo = LanFleetRepository(BadApi())
     import pytest
@@ -125,3 +125,18 @@ def test_repository_fetches_vehicle_and_driver_details_for_selection():
     assert repo.vehicle_by_plate("abc-123")["id"] == 4
     assert repo.driver_by_name("ΝΙΚΟΣ", "ΠΑΠΑΔΟΠΟΥΛΟΣ")["id"] == 8
     assert repo.vehicle_by_plate("missing") is None
+
+
+def test_repository_updates_vehicle_and_driver_by_server_id():
+    api = FakeApi()
+    repo = LanFleetRepository(api)
+
+    vehicle = repo.update_vehicle(4, plate="NEW-123", brand="Iveco")
+    driver = repo.update_driver(8, notes="Ενημερωμένες σημειώσεις")
+
+    assert vehicle == {"id": 4, "plate": "NEW-123", "brand": "Iveco"}
+    assert driver == {"id": 8, "notes": "Ενημερωμένες σημειώσεις"}
+    assert api.calls == [
+        ("update", "vehicles", 4, {"plate": "NEW-123", "brand": "Iveco"}),
+        ("update", "drivers", 8, {"notes": "Ενημερωμένες σημειώσεις"}),
+    ]

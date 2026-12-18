@@ -57,7 +57,7 @@ def test_authenticate_lan_checks_health_then_logs_in(monkeypatch):
 
     class FakeApi:
         def __init__(self, base_url, timeout):
-            calls.append(("init", base_url, timeout)
+            calls.append(("init", base_url, timeout))
 
         def health(self):
             calls.append(("health",))

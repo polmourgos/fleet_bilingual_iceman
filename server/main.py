@@ -6,7 +6,7 @@ from psycopg import IntegrityError
 from .db import connect
 from .security import create_access_token, decode_access_token, verify_password
 from . import services
-from .schemas import VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate
+from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, TankCreate, TankUpdate, PumpCreate, PurposeCreate, PurposeUpdate, SettingUpdate)
 
 app = FastAPI(title="Fleet Manager LAN API", version="0.3.0")
 bearer = HTTPBearer(auto_error=False)
@@ -182,3 +182,119 @@ def update_movement(record_id: int, payload: MovementUpdate, user=Depends(requir
     if error == "invalid_kilometers":
         raise HTTPException(status_code=422, detail="end_km must be greater than or equal to start_km")
     return row
+
+
+# Fuel, tank, pump, purposes and settings endpoints
+def _extra_list(table: str, limit: int):
+    return services.list_extra_records(table, limit)
+
+
+def _extra_get(table: str, record_id: int):
+    row = services.get_extra_record(table, record_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return row
+
+
+def _extra_create(table: str, payload):
+    try:
+        return services.create_extra_record(table, payload.model_dump())
+    except IntegrityError:
+        _handle_integrity_error()
+
+
+def _extra_update(table: str, record_id: int, payload):
+    try:
+        row = services.update_extra_record(
+            table, record_id, payload.model_dump(exclude_unset=True)
+        )
+    except IntegrityError:
+        _handle_integrity_error()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return row
+
+
+@app.get("/api/v1/fuel")
+def list_fuel(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("fuel", limit)
+
+
+@app.get("/api/v1/fuel/{record_id}")
+def get_fuel(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _extra_get("fuel", record_id)
+
+
+@app.post("/api/v1/fuel", status_code=201)
+def create_fuel(payload: FuelCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_create("fuel", payload)
+
+
+@app.patch("/api/v1/fuel/{record_id}")
+def update_fuel(record_id: int, payload: FuelUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_update("fuel", record_id, payload)
+
+
+@app.get("/api/v1/tank")
+def list_tank(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("tank", limit)
+
+
+@app.get("/api/v1/tank/{record_id}")
+def get_tank(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _extra_get("tank", record_id)
+
+
+@app.post("/api/v1/tank", status_code=201)
+def create_tank(payload: TankCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_create("tank", payload)
+
+
+@app.patch("/api/v1/tank/{record_id}")
+def update_tank(record_id: int, payload: TankUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_update("tank", record_id, payload)
+
+
+@app.get("/api/v1/pump")
+def list_pump(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("pump", limit)
+
+
+@app.get("/api/v1/pump/{record_id}")
+def get_pump(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _extra_get("pump", record_id)
+
+
+@app.post("/api/v1/pump", status_code=201)
+def create_pump(payload: PumpCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_create("pump", payload)
+
+
+@app.get("/api/v1/purposes")
+def list_purposes(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("purposes", limit)
+
+
+@app.get("/api/v1/purposes/{record_id}")
+def get_purpose(record_id: int, user=Depends(require_roles(*READ_ROLES))):
+    return _extra_get("purposes", record_id)
+
+
+@app.post("/api/v1/purposes", status_code=201)
+def create_purpose(payload: PurposeCreate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_create("purposes", payload)
+
+
+@app.patch("/api/v1/purposes/{record_id}")
+def update_purpose(record_id: int, payload: PurposeUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_update("purposes", record_id, payload)
+
+
+@app.get("/api/v1/settings")
+def list_settings(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("system_settings", limit)
+
+
+@app.patch("/api/v1/settings/{record_id}")
+def update_setting(record_id: int, payload: SettingUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    return _extra_update("system_settings", record_id, payload)

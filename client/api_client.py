@@ -49,6 +49,10 @@ class FleetApiClient:
                 raw = response.read()
                 return json.loads(raw.decode("utf-8")) if raw else None
         except urllib.error.HTTPError as exc:
+            # A 401 means the server no longer accepts this session (expired token,
+            # disabled account or invalid credentials). Do not keep a stale token.
+            if exc.code == 401:
+                self.logout()
             try:
                 detail = json.loads(exc.read().decode("utf-8")).get("detail", str(exc))
             except Exception:

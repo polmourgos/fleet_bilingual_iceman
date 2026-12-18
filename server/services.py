@@ -150,7 +150,7 @@ def list_extra_records(table: str, limit: int = 200, offset: int = 0):
         raise ValueError("Unsupported table")
     with connect() as conn:
         return conn.execute(
-            f'SELECT * FROM "{table}" ORDER BY {EXTRA_ORDER[table]} LIMIT %s', (limit,)
+            f'SELECT * FROM "{table}" ORDER BY {EXTRA_ORDER[table]} LIMIT %s OFFSET %s', (limit, offset)
         ).fetchall()
 
 

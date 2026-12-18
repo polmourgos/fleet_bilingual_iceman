@@ -97,3 +97,8 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Central tank refill creation and tank-history edits now take the same exclusive transaction lock used by fuel consumption.
 - The server independently checks the configured 10,000-litre tank capacity before accepting a refill or a change that increases the effective fill balance; over-capacity writes return HTTP 409.
 - The desktop's capacity check remains a convenience only; the server check is authoritative against concurrent clients.
+
+## LAN startup preparation and safety checks
+- The vehicle form's initial purpose dropdown now loads from the shared repository in LAN mode; it no longer assumes a local DatabaseManager during UI construction.
+- The local SQLite backup command now explicitly refuses to run in LAN mode and explains that a central database backup must be performed on the server. This avoids dereferencing a nonexistent local database or creating a misleading workstation-only backup.
+- These are safety fixes only; LAN startup remains deliberately blocked until all remaining direct database paths, user permissions, session lifecycle and sync refresh behavior are verified.

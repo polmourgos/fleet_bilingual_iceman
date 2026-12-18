@@ -4222,17 +4222,9 @@ class FleetManagerImproved(ValidationMixin):
         # Load fuel data
         try:
             if self.lan_repository:
-                vehicle = self.lan_repository.vehicle_by_plate(plate)
-                if vehicle is None: raise ValueError(f"Vehicle {plate} was not found on the server")
-                drivers = {row["id"]: row for row in self.lan_repository.drivers()}
-                fuel_rows = [row for row in self.lan_repository.fuel_entries() if row.get("vehicle_id") == vehicle["id"]]
-                fuel_rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
-                fuel_data = []
-                for item in fuel_rows:
-                    driver = drivers.get(item.get("driver_id"))
-                    if driver is None: raise ValueError(f"Fuel record {item.get('id')} has a missing driver")
-                    fuel_data.append((item.get("date", ""), f"{driver.get('name', '')} {driver.get('surname', '')}".strip(),
-                        item.get("liters") or 0, item.get("mileage"), item.get("cost") or 0))
+                fuel_data = self.lan_repository.vehicle_fuel_history(plate)
+                if fuel_data is None:
+                    raise ValueError(f"Vehicle {plate} was not found on the server")
             else:
                 self.db.cursor.execute("""
                     SELECT f.date, d.name || ' ' || d.surname, f.liters, f.mileage, f.cost
@@ -4301,9 +4293,13 @@ class FleetManagerImproved(ValidationMixin):
         try:
             # Get vehicle info
             if self.lan_repository:
-                vehicle_record = self.lan_repository.vehicle_by_plate(plate)
-                vehicle_info = (vehicle_record.get("brand"), vehicle_record.get("vtype"), vehicle_record.get("purpose")) if vehicle_record else None
+                vehicle_stats = self.lan_repository.vehicle_statistics(plate)
+                if vehicle_stats is None:
+                    raise ValueError(f"Vehicle {plate} was not found on the server")
+                vehicle_record = vehicle_stats["vehicle"]
+                vehicle_info = (vehicle_record.get("brand"), vehicle_record.get("vtype"), vehicle_record.get("purpose"))
             else:
+                vehicle_stats = None
                 self.db.cursor.execute("SELECT brand, vtype, purpose FROM vehicles WHERE plate = ?", (plate,))
                 vehicle_info = self.db.cursor.fetchone()
             
@@ -4317,16 +4313,12 @@ class FleetManagerImproved(ValidationMixin):
             
             # Movement statistics
             if self.lan_repository:
-                vehicle = self.lan_repository.vehicle_by_plate(plate)
-                vehicle_movements = [row for row in self.lan_repository.movements() if vehicle and row.get("vehicle_id") == vehicle["id"]]
-                completed = [row for row in vehicle_movements if row.get("end_km") is not None]
-                distances = [(row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed]
-                total_movements, total_km = len(completed), sum(distances)
-                avg_km = total_km / total_movements if total_movements else 0
-                starts = [row.get("start_km") for row in completed if row.get("start_km") is not None]
-                ends = [row.get("end_km") for row in completed if row.get("end_km") is not None]
-                movement_stats = (total_movements, total_km, avg_km, min(starts) if starts else 0, max(ends) if ends else 0)
-                active_movements = sum(1 for row in vehicle_movements if row.get("end_km") is None)
+                movement_stats = (
+                    vehicle_stats["total_movements"], vehicle_stats["total_km"],
+                    vehicle_stats["average_km"], vehicle_stats["min_start_km"],
+                    vehicle_stats["max_end_km"],
+                )
+                active_movements = vehicle_stats["active_movements"]
             else:
                 self.db.cursor.execute("""
                     SELECT COUNT(*), SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)),

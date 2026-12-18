@@ -248,6 +248,36 @@ class LanFleetRepository:
                     "avg_cost_per_km": analytics["avg_cost_per_km"],
                 })
         return sorted(summary, key=lambda item: item["total_kilometers"], reverse=True)
+    def monthly_vehicle_report(self, month, year):
+        """Aggregate monthly movement and fuel metrics for every shared vehicle."""
+        month_prefix = f"{int(year):04d}-{int(month):02d}"
+        movements = self.movements()
+        fuels = self.fuel_entries()
+        result = []
+        for vehicle in sorted(self.vehicles(), key=lambda row: str(row.get("plate") or "")):
+            vehicle_id = vehicle.get("id")
+            completed = [row for row in movements
+                if row.get("vehicle_id") == vehicle_id
+                and str(row.get("date") or "").startswith(month_prefix)
+                and row.get("end_km") is not None]
+            starts = [row.get("start_km") for row in completed if row.get("start_km") is not None]
+            ends = [row.get("end_km") for row in completed if row.get("end_km") is not None]
+            total_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed)
+            fuel_rows = [row for row in fuels if row.get("vehicle_id") == vehicle_id
+                         and str(row.get("date") or "").startswith(month_prefix)]
+            liters = [float(row.get("liters") or 0) for row in fuel_rows]
+            total_fuel = sum(liters)
+            result.append({
+                "plate": vehicle.get("plate", ""), "brand": vehicle.get("brand"),
+                "type": vehicle.get("vtype"), "total_movements": len(completed),
+                "total_km": total_km, "min_km": min(starts) if starts else 0,
+                "max_km": max(ends) if ends else 0, "total_fuel": total_fuel,
+                "fuel_refills": len(liters),
+                "avg_fuel_per_refill": total_fuel / len(liters) if liters else 0,
+                "efficiency_km_per_liter": total_km / total_fuel if total_fuel and total_km else 0,
+            })
+        return result
+
     def vehicle_statistics(self, plate):
         """Return vehicle profile and movement statistics from shared records."""
         vehicle = self.vehicle_by_plate(plate)

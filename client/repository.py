@@ -1,0 +1,126 @@
+"""Explicit LAN repository boundary for shared fleet records.
+
+This module deliberately exposes domain operations instead of pretending that
+PostgreSQL is a SQLite cursor. The Tkinter UI can migrate screen-by-screen to
+this interface while keeping PDF, printer, photo and export files local.
+"""
+from client.api_client import FleetApiClient
+
+
+class LanFleetRepository:
+    """Repository for shared records stored by the central Fleet API."""
+
+    def __init__(self, api: FleetApiClient):
+        self.api = api
+
+    @staticmethod
+    def _records(value):
+        # FastAPI serializes PostgreSQL rows as JSON objects.
+        if not isinstance(value, list):
+            raise TypeError("Fleet API list response must be a list")
+        return [dict(row) for row in value]
+
+    def vehicles(self):
+        return self._records(self.api.list_records("vehicles"))
+
+    def drivers(self):
+        return self._records(self.api.list_records("drivers"))
+
+    def movements(self):
+        return self._records(self.api.list_records("movements"))
+
+    def fuel_entries(self):
+        return self._records(self.api.list_records("fuel"))
+
+    def tank_entries(self):
+        return self._records(self.api.list_records("tank"))
+
+    def pump_entries(self):
+        return self._records(self.api.list_records("pump"))
+
+    def purposes(self, active_only=True, category=None):
+        rows = self._records(self.api.list_records("purposes"))
+        if active_only:
+            rows = [row for row in rows if row.get("active", 1)]
+        if category is not None:
+            rows = [row for row in rows if row.get("category") == category]
+        return rows
+
+    def settings(self):
+        return self._records(self.api.list_records("settings"))
+
+    def vehicle_id_by_plate(self, plate):
+        target = str(plate).strip().casefold()
+        for row in self.vehicles():
+            if str(row.get("plate", "")).strip().casefold() == target:
+                return row["id"]
+        return None
+
+    def driver_id_by_name(self, name, surname):
+        target = (str(name).strip().casefold(), str(surname).strip().casefold())
+        for row in self.drivers():
+            candidate = (
+                str(row.get("name", "")).strip().casefold(),
+                str(row.get("surname", "")).strip().casefold(),
+            )
+            if candidate == target:
+                return row["id"]
+        return None
+
+    def create_vehicle(self, plate, brand=None, vtype=None, purpose=None, photo_path=None):
+        return self.api.create_record("vehicles", {
+            "plate": plate, "brand": brand, "vtype": vtype,
+            "purpose": purpose, "photo_path": photo_path,
+        })
+
+    def update_vehicle(self, record_id, **values):
+        return self.api.update_record("vehicles", record_id, values)
+
+    def create_driver(self, name, surname, notes=None):
+        return self.api.create_record("drivers", {
+            "name": name, "surname": surname, "notes": notes,
+        })
+
+    def update_driver(self, record_id, **values):
+        return self.api.update_record("drivers", record_id, values)
+
+    def create_movement(self, vehicle_id, driver_id, date, start_km, route=None, purpose=None):
+        return self.api.create_record("movements", {
+            "vehicle_id": vehicle_id, "driver_id": driver_id, "date": date,
+            "start_km": start_km, "route": route, "purpose": purpose,
+        })
+
+    def close_movement(self, record_id, end_km):
+        return self.api.update_record("movements", record_id, {"end_km": end_km})
+
+    def create_fuel_entry(self, vehicle_id, driver_id, date, liters, mileage=None, cost=0):
+        return self.api.create_record("fuel", {
+            "vehicle_id": vehicle_id, "driver_id": driver_id, "date": date,
+            "liters": liters, "mileage": mileage, "cost": cost,
+        })
+
+    def create_tank_entry(self, date, liters, entry_type, notes=None):
+        return self.api.create_record("tank", {
+            "date": date, "liters": liters, "type": entry_type, "notes": notes,
+        })
+
+    def create_pump_entry(self, date, reading, liters_dispensed,
+                          vehicle_plate=None, driver_name=None, notes=None):
+        return self.api.create_record("pump", {
+            "date": date, "reading": reading, "liters_dispensed": liters_dispensed,
+            "vehicle_plate": vehicle_plate, "driver_name": driver_name, "notes": notes,
+        })
+
+    def create_purpose(self, name, description=None, category="general"):
+        return self.api.create_record("purposes", {
+            "name": name, "description": description, "category": category,
+        })
+
+    def update_purpose(self, record_id, **values):
+        return self.api.update_record("purposes", record_id, values)
+
+    def update_setting(self, record_id, setting_value, notes=None):
+        values = {"setting_value": setting_value}
+        if notes is not None:
+            values["notes"] = notes
+        return self.api.update_record("settings", record_id, values)

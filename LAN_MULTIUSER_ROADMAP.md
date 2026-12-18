@@ -32,3 +32,13 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Local mode follows the existing startup path unchanged.
 - LAN mode is deliberately blocked with a clear warning until all GUI screens have migrated to the API repository. This prevents the dangerous case where a user expects shared data but the program silently opens a local SQLite database.
 - This is a safety gate, not LAN GUI support. The next phase is to migrate a complete screen end-to-end (including lookups, writes, permissions and refresh) before enabling LAN mode.
+
+
+## First GUI repository-backed paths (in progress)
+- Vehicle and driver list loading now has a repository-backed branch while preserving the original SQLite branch for local mode.
+- Vehicle and driver create/update handlers can call the LAN repository and check write permission when a LAN session is attached.
+- Movement dropdown lookups can use server IDs; vehicle/driver ID resolution and active-movement checks have repository-backed paths.
+- Vehicle/driver deletion remains deliberately disabled in LAN mode pending a safe archive policy.
+- Vehicle photo files stay on each workstation. LAN mode stores no workstation filesystem path in PostgreSQL; a local images/vehicle_photos.json index maps each workstation's own photo files by vehicle plate.
+- The LAN startup gate remains closed. Other tabs, reports, analytics, fuel/tank/pump operations and the full session/login lifecycle still contain direct SQLite dependencies and must be migrated and tested before LAN mode can be enabled.
+- These branches are preparatory integration code; they do not mean the desktop app can currently run in LAN mode.

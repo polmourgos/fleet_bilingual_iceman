@@ -92,3 +92,8 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Vehicle profile statistics now calculate completed movements, kilometres, average distance, odometer range and active movements from shared records.
 - Driver analytics and all-driver comparison now calculate from shared movements, fuel, vehicles and drivers while retaining the legacy metric definitions and date filters.
 - Analytics adapters fail visibly when related vehicle records are missing. Vehicle photos are resolved from each workstation's local photo index rather than a server filesystem path. LAN startup remains blocked pending remaining screens, lifecycle, sync and end-to-end verification.
+
+## Server-authoritative tank capacity protection
+- Central tank refill creation and tank-history edits now take the same exclusive transaction lock used by fuel consumption.
+- The server independently checks the configured 10,000-litre tank capacity before accepting a refill or a change that increases the effective fill balance; over-capacity writes return HTTP 409.
+- The desktop's capacity check remains a convenience only; the server check is authoritative against concurrent clients.

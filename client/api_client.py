@@ -73,11 +73,11 @@ class FleetApiClient:
     def sync_version(self):
         return self._request("GET", "/api/v1/sync/version")["version"]
 
-    def list_records(self, resource: str, limit: int = 200):
+    def list_records(self, resource: str, limit: int = 200, offset: int = 0):
         allowed = {"vehicles", "drivers", "movements", "fuel", "tank", "pump", "purposes", "settings"}
         if resource not in allowed:
             raise ValueError("Unsupported Fleet resource")
-        return self._request("GET", f"/api/v1/{resource}?limit={int(limit)}")
+        return self._request("GET", f"/api/v1/{resource}?limit={int(limit)}&offset={int(offset)}")
 
     def get_record(self, resource: str, record_id: int):
         if resource not in {"vehicles", "drivers", "movements", "fuel", "tank", "pump", "purposes"}:

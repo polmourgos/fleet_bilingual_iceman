@@ -5216,8 +5216,12 @@ Database: SQLite3
     def _load_analytics_drivers(self):
         """Load drivers for analytics selection"""
         try:
-            drivers = self.db.get_all_drivers()
-            driver_names = [f"{driver[1]} (ID: {driver[0]})" for driver in drivers]
+            if self.lan_repository:
+                drivers = self.lan_repository.drivers()
+                driver_names = [f"{driver.get('name', '')} {driver.get('surname', '')} (ID: {driver['id']})".strip() for driver in drivers]
+            else:
+                drivers = self.db.get_all_drivers()
+                driver_names = [f"{driver[1]} (ID: {driver[0]})" for driver in drivers]
             self.analytics_driver_combo.set_values(driver_names)
             if driver_names:
                 self.analytics_driver_combo.set(driver_names[0])
@@ -5241,7 +5245,8 @@ Database: SQLite3
             end_date = self.analytics_end_date.get() if self.analytics_end_date.get() else None
             
             # Get analytics data
-            analytics = self.db.get_driver_analytics(driver_id, start_date, end_date)
+            analytics = (self.lan_repository.driver_analytics(driver_id, start_date, end_date) if self.lan_repository
+                         else self.db.get_driver_analytics(driver_id, start_date, end_date))
             if not analytics:
                 messagebox.showinfo("Πληροφορία", tr("analytics_no_driver_data", self.language))
                 return
@@ -5426,7 +5431,8 @@ Database: SQLite3
             end_date = self.analytics_end_date.get() if self.analytics_end_date.get() else None
             
             # Get summary data
-            summary = self.db.get_all_drivers_summary(start_date, end_date)
+            summary = (self.lan_repository.all_drivers_summary(start_date, end_date) if self.lan_repository
+                       else self.db.get_all_drivers_summary(start_date, end_date))
             if not summary:
                 messagebox.showinfo("Πληροφορία", tr("analytics_no_data", self.language))
                 return

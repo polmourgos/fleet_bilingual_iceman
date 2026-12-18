@@ -142,3 +142,9 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Added LAN session attach/clear hooks. The attach hook currently rejects LAN sessions while `gui_mode_supported()` remains false, so it cannot mix a central account session with the still-local SQLite data screens.
 - Application shutdown clears any in-memory API token and stops a sync monitor before closing the local database.
 - The menu remains disabled in the current local-only startup. This is intentional; full LAN login and activation must wait until the GUI data screens are migrated together.
+
+## Additional vehicle report migration
+- Added repository methods for vehicle profile statistics and fuel history, including server-ID joins to driver names, chronological ordering and explicit missing-reference errors.
+- The existing Tkinter vehicle statistics and fuel-history windows now use those repository methods in LAN mode; local SQLite behavior remains unchanged.
+- Added unit tests for completed/active movement statistics, vehicle profile data, fuel history ordering and missing driver references.
+- This is another migrated report path, not LAN readiness. The static audit still finds many direct SQLite reads/writes in other GUI workflows; startup must remain blocked until they are all accounted for and tested.

@@ -70,3 +70,12 @@ def authenticate_lan(profile, username, password, timeout=5.0):
     api.health()
     api.login(username, password)
     return api
+
+ 
+def gui_mode_supported(profile):
+    """Whether the existing Tkinter GUI can safely run with this profile.
+
+    LAN is intentionally blocked until every shared-data screen has migrated
+    away from direct SQLite access. This prevents an accidental local fallback.
+    """
+    return profile.validated().mode == "local"

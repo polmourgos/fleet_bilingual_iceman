@@ -72,6 +72,9 @@ class FleetManagerImproved(ValidationMixin):
         self.db = None
         self.lan_repository = None
         self.permissions = None
+        self.api_client = None
+        self.sync_monitor = None
+        self.user_management_menu = None
         self.tooltip_manager = TooltipManager()
         
         # Initialize application
@@ -500,6 +503,12 @@ class FleetManagerImproved(ValidationMixin):
         tools_menu.add_separator()
         tools_menu.add_command(label=tr("menu_system_stats", self.language), command=self._show_system_stats)
         tools_menu.add_command(label=tr("menu_cleanup", self.language), command=self._cleanup_old_data)
+        tools_menu.add_separator()
+        self.user_management_menu = tools_menu.add_command(
+            label="Διαχείριση χρηστών (κεντρικός server)",
+            command=self._open_user_management_dialog,
+            state="disabled",
+        )
 
         # Help menu
         help_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"],
@@ -507,6 +516,61 @@ class FleetManagerImproved(ValidationMixin):
         menubar.add_cascade(label=tr("menu_help", self.language), menu=help_menu)
         help_menu.add_command(label=tr("menu_user_guide", self.language), command=self._show_help)
         help_menu.add_command(label=tr("menu_about", self.language), command=self._show_about)
+
+
+    def _open_user_management_dialog(self):
+        """Open central user management only for an authenticated LAN admin."""
+        if not self.api_client or not self.api_client.authenticated:
+            messagebox.showwarning(
+                "Διαχείριση χρηστών",
+                "Δεν υπάρχει ενεργή σύνδεση με τον κεντρικό server.",
+                parent=self.root,
+            )
+            return
+        try:
+            from client.permissions import permissions_for_role
+            permissions_for_role(self.api_client.role).require_admin()
+            from client.user_management_dialog import UserManagementDialog
+            UserManagementDialog(self.root, self.api_client)
+        except PermissionError as exc:
+            messagebox.showerror("Δεν επιτρέπεται", str(exc), parent=self.root)
+        except Exception as exc:
+            logging.exception("Could not open central user management")
+            messagebox.showerror("Σφάλμα", str(exc), parent=self.root)
+
+    def _set_lan_session(self, api_client):
+        """Attach an authenticated LAN session for controlled UI capabilities.
+
+        This hook deliberately refuses activation until the full GUI supports
+        LAN mode. It is not called by startup while the SQLite screens remain.
+        """
+        from client.connection import ConnectionProfile, gui_mode_supported
+        from client.permissions import permissions_for_role
+        if not api_client or not api_client.authenticated:
+            raise ValueError("An authenticated LAN API client is required")
+        profile = ConnectionProfile(mode="lan", server_url=api_client.base_url)
+        if gui_mode_supported(profile):
+            raise RuntimeError("Unexpected LAN GUI capability state")
+        self.api_client = api_client
+        self.permissions = permissions_for_role(api_client.role)
+        if self.user_management_menu is not None:
+            state = "normal" if self.permissions.can_manage_users else "disabled"
+            self.root.nametowidget(self.user_management_menu).configure(state=state)
+
+    def _clear_lan_session(self):
+        """Clear credentials and role state when a LAN session ends."""
+        if self.sync_monitor is not None:
+            self.sync_monitor.stop()
+            self.sync_monitor = None
+        if self.api_client is not None:
+            self.api_client.logout()
+        self.api_client = None
+        self.permissions = None
+        if self.user_management_menu is not None:
+            try:
+                self.root.nametowidget(self.user_management_menu).configure(state="disabled")
+            except Exception:
+                pass
 
     def _toggle_theme(self):
         """Toggle between themes in sequence"""
@@ -5537,6 +5601,9 @@ Database: SQLite3
                 
                 log_user_action("Application closing")
                 
+                # Stop any LAN polling and clear the in-memory session.
+                self._clear_lan_session()
+
                 # Close database connection
                 if self.db:
                     self.db.close()

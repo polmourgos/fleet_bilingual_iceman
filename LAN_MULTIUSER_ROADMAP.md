@@ -102,3 +102,8 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - The vehicle form's initial purpose dropdown now loads from the shared repository in LAN mode; it no longer assumes a local DatabaseManager during UI construction.
 - The local SQLite backup command now explicitly refuses to run in LAN mode and explains that a central database backup must be performed on the server. This avoids dereferencing a nonexistent local database or creating a misleading workstation-only backup.
 - These are safety fixes only; LAN startup remains deliberately blocked until all remaining direct database paths, user permissions, session lifecycle and sync refresh behavior are verified.
+
+## LAN session lifecycle hardening
+- The API client now clears its in-memory JWT, username and role immediately when the server returns HTTP 401, preventing reuse of expired or rejected sessions.
+- The sync monitor now stops polling after a 401 response instead of repeatedly querying with an invalid token; the error callback is notified once.
+- Unit tests cover both client-side session invalidation and monitor shutdown. Full GUI login/logout wiring and a user-facing re-authentication flow remain pending.

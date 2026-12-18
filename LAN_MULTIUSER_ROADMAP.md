@@ -134,3 +134,11 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - The dialog checks the local role helper before opening; the API independently enforces administrator authorization and its last-admin/self-lockout safeguards.
 - Passwords are entered as masked fields and sent only to the API; they are not saved in the desktop connection profile.
 - Added tests for PATCH payload validation. The dialog is not yet linked to the main application's startup/session lifecycle; LAN mode remains blocked until the remaining integration and end-to-end checks are complete.
+
+
+## Main-window integration hooks for administrator user management
+- Added a disabled-by-default Tools menu entry for central user management.
+- Added a guarded handler that opens the existing administrator dialog only when an authenticated API session is present and the current role is admin.
+- Added LAN session attach/clear hooks. The attach hook currently rejects LAN sessions while `gui_mode_supported()` remains false, so it cannot mix a central account session with the still-local SQLite data screens.
+- Application shutdown clears any in-memory API token and stops a sync monitor before closing the local database.
+- The menu remains disabled in the current local-only startup. This is intentional; full LAN login and activation must wait until the GUI data screens are migrated together.

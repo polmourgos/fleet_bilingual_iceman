@@ -18,9 +18,9 @@ class FakeApi:
             "settings": [],
         }
 
-    def list_records(self, resource, limit=200):
-        self.calls.append(("list", resource, limit))
-        return self.rows[resource]
+    def list_records(self, resource, limit=200, offset=0):
+        self.calls.append(("list", resource, limit, offset))
+        return self.rows[resource][offset:offset + limit]
 
     def create_record(self, resource, values):
         self.calls.append(("create", resource, values))
@@ -75,3 +75,18 @@ def test_repository_rejects_non_list_api_response():
     import pytest
     with pytest.raises(TypeError):
         repo.vehicles()
+
+
+
+def test_repository_reads_all_pages():
+    class PagedApi(FakeApi):
+        def __init__(self):
+            super().__init__()
+            self.rows["vehicles"] = [{"id": i, "plate": f"P-{i}"} for i in range(1001)]
+
+    api = PagedApi()
+    rows = LanFleetRepository(api).vehicles()
+    assert len(rows) == 1001
+    assert rows[0]["id"] == 0
+    assert rows[-1]["id"] == 1000
+    assert [call[3] for call in api.calls] == [0, 500, 1000]

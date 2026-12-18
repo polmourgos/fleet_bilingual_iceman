@@ -86,6 +86,56 @@ class LanFleetRepository:
                 return row
         return None
 
+    def vehicle_choices(self):
+        """Return display labels mapped to stable server-side vehicle IDs."""
+        rows = self.vehicles()
+        rows.sort(key=lambda row: _normalize_lookup(row.get("plate", "")))
+        return {
+            row.get("plate", ""): row["id"]
+            for row in rows if row.get("id") is not None and row.get("plate")
+        }
+
+    def driver_choices(self):
+        """Return display labels mapped to stable server-side driver IDs."""
+        rows = self.drivers()
+        rows.sort(key=lambda row: (
+            _normalize_lookup(row.get("name", "")),
+            _normalize_lookup(row.get("surname", "")),
+        ))
+        return {
+            f'{row.get("name", "")} {row.get("surname", "")}'.strip(): row["id"]
+            for row in rows if row.get("id") is not None
+        }
+
+    def is_vehicle_active(self, vehicle_id):
+        """Check active movements using shared API records, not local SQL."""
+        return any(
+            row.get("vehicle_id") == vehicle_id and row.get("end_km") is None
+            for row in self.movements()
+        )
+
+    def vehicle_photo_path(self, plate):
+        row = self.vehicle_by_plate(plate)
+        return row.get("photo_path") if row else None
+
+    def vehicle_id_by_plate(self, plate):
+        target = _normalize_lookup(plate)
+        for row in self.vehicles():
+            if _normalize_lookup(row.get("plate", "")) == target:
+                return row["id"]
+        return None
+
+    def driver_id_by_name(self, name, surname):
+        target = (_normalize_lookup(name), _normalize_lookup(surname))
+        for row in self.drivers():
+            candidate = (
+                _normalize_lookup(row.get("name", "")),
+                _normalize_lookup(row.get("surname", "")),
+            )
+            if candidate == target:
+                return row["id"]
+        return None
+
     def movements(self):
         return self._all_records("movements")
 

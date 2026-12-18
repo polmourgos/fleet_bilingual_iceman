@@ -2965,7 +2965,15 @@ class FleetManagerImproved(ValidationMixin):
                                  fg=THEMES[self.current_theme]["fg"],
                                  bg=THEMES[self.current_theme]["bg"])
             info_label.pack(pady=(0, 20))
-        except:
+        except Exception as e:
+            if self.lan_repository:
+                logging.error(f"Cannot read shared pump counter before update: {e}")
+                messagebox.showerror(
+                    tr("general_error_title", self.language),
+                    f"Δεν ήταν δυνατή η ανάκτηση της κεντρικής μέτρησης αντλίας: {e}"
+                )
+                dialog.destroy()
+                return
             current_reading = 0
         
         # Input frame

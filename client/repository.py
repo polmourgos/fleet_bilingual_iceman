@@ -236,10 +236,10 @@ class LanFleetRepository:
         return self.api.update_record("movements", record_id, {"end_km": end_km})
 
     def create_fuel_entry(self, vehicle_id, driver_id, date, liters, mileage=None, cost=0):
-        return self.api.create_record("fuel", {
-            "vehicle_id": vehicle_id, "driver_id": driver_id, "date": date,
-            "liters": liters, "mileage": mileage, "cost": cost,
-        })
+        # Even callers using the simple helper must preserve tank accounting.
+        return self.create_fuel_transaction(
+            vehicle_id, driver_id, date, liters, mileage=mileage, cost=cost
+        )
 
     def create_tank_entry(self, date, liters, entry_type, notes=None):
         return self.api.create_record("tank", {

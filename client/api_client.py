@@ -103,3 +103,8 @@ class FleetApiClient:
         if resource not in {"vehicles", "drivers", "movements", "fuel", "tank", "purposes", "settings"}:
             raise ValueError("Unsupported Fleet resource")
         return self._request("PATCH", f"/api/v1/{resource}/{int(record_id)}", values)
+
+
+    def create_fuel_transaction(self, values: dict):
+        """Create fuel, tank consumption and optional pump update atomically."""
+        return self._request("POST", "/api/v1/fuel/transaction", values)

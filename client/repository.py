@@ -266,3 +266,21 @@ class LanFleetRepository:
         if notes is not None:
             values["notes"] = notes
         return self.api.update_record("settings", record_id, values)
+
+
+    def create_fuel_transaction(self, vehicle_id, driver_id, date, liters, mileage=None, cost=0,
+                                pump_reading=None, allow_insufficient_tank=False):
+        values = {
+            "vehicle_id": vehicle_id, "driver_id": driver_id, "date": date,
+            "liters": liters, "mileage": mileage, "cost": cost,
+            "allow_insufficient_tank": allow_insufficient_tank,
+        }
+        if pump_reading is not None:
+            values["pump_reading"] = pump_reading
+        return self.api.create_fuel_transaction(values)
+
+    def current_pump_reading(self):
+        for row in self.settings():
+            if row.get("setting_name") == "pump_current_reading":
+                return float(row.get("setting_value") or 0)
+        raise ValueError("Η κεντρική μέτρηση αντλίας δεν έχει ρυθμιστεί στον server")

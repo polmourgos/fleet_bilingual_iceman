@@ -124,3 +124,122 @@ class MovementUpdate(StrictModel):
     @classmethod
     def validate_optional_date(cls, value: str) -> str:
         return _validate_iso_date(value)
+
+
+class FuelCreate(StrictModel):
+    vehicle_id: int = Field(gt=0)
+    driver_id: int = Field(gt=0)
+    date: str
+    liters: float = Field(gt=0)
+    mileage: int | None = Field(default=None, ge=0)
+    cost: float = Field(default=0, ge=0)
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return _validate_iso_date(value)
+
+
+class FuelUpdate(StrictModel):
+    vehicle_id: int | None = Field(default=None, gt=0)
+    driver_id: int | None = Field(default=None, gt=0)
+    date: str | None = None
+    liters: float | None = Field(default=None, gt=0)
+    mileage: int | None = Field(default=None, ge=0)
+    cost: float | None = Field(default=None, ge=0)
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str | None) -> str | None:
+        return _validate_iso_date(value) if value is not None else None
+
+
+class TankCreate(StrictModel):
+    date: str
+    liters: float = Field(gt=0)
+    type: str
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return _validate_iso_date(value)
+
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, value: str) -> str:
+        if value not in {"fill", "consume"}:
+            raise ValueError("type must be fill or consume")
+        return value
+
+
+class TankUpdate(StrictModel):
+    date: str | None = None
+    liters: float | None = Field(default=None, gt=0)
+    type: str | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str | None) -> str | None:
+        return _validate_iso_date(value) if value is not None else None
+
+    @field_validator("type")
+    @classmethod
+    def validate_type(cls, value: str | None) -> str | None:
+        if value is not None and value not in {"fill", "consume"}:
+            raise ValueError("type must be fill or consume")
+        return value
+
+
+class PumpCreate(StrictModel):
+    date: str
+    reading: float = Field(ge=0)
+    liters_dispensed: float = Field(ge=0)
+    vehicle_plate: str | None = Field(default=None, max_length=30)
+    driver_name: str | None = Field(default=None, max_length=201)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("date cannot be blank")
+        return value
+
+
+class PurposeCreate(StrictModel):
+    name: str = Field(min_length=1, max_length=150)
+    description: str | None = Field(default=None, max_length=1000)
+    category: str = Field(default="general", max_length=50)
+    active: int = Field(default=1, ge=0, le=1)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("name cannot be blank")
+        return value
+
+
+class PurposeUpdate(StrictModel):
+    name: str | None = Field(default=None, min_length=1, max_length=150)
+    description: str | None = Field(default=None, max_length=1000)
+    category: str | None = Field(default=None, max_length=50)
+    active: int | None = Field(default=None, ge=0, le=1)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("name cannot be blank")
+        return value
+
+
+class SettingUpdate(StrictModel):
+    setting_value: str = Field(max_length=2000)
+    notes: str | None = Field(default=None, max_length=1000)

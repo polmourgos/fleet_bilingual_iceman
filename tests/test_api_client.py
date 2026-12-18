@@ -62,3 +62,18 @@ def test_client_maps_connection_errors_to_api_error(monkeypatch):
     with pytest.raises(ApiError) as error:
         client.health()
     assert error.value.status_code == 0
+
+
+
+def test_list_records_sends_limit_and_offset(monkeypatch):
+    import client.api_client as module
+
+    captured = {}
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        return FakeResponse([{"id": 1}])
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", fake_urlopen)
+    client = FleetApiClient("http://127.0.0.1:8000")
+    assert client.list_records("vehicles", limit=50, offset=100) == [{"id": 1}]
+    assert captured["url"].endswith("/api/v1/vehicles?limit=50&offset=100")

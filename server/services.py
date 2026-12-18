@@ -172,6 +172,8 @@ def create_extra_record(table: str, values: dict):
     columns = ", ".join(f'"{key}"' for key in fields)
     placeholders = ", ".join(["%s"] * len(fields))
     with connect() as conn:
+        if table == "tank":
+            conn.execute("LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE")
         row = conn.execute(
             f'INSERT INTO "{table}" ({columns}) VALUES ({placeholders}) RETURNING *',
             tuple(values[key] for key in fields),
@@ -218,6 +220,16 @@ def create_fuel_transaction(values: dict):
         liters = float(values["liters"])
         if tank_balance < liters and not values.get("allow_insufficient_tank", False):
             return None, "insufficient_tank"
+        setting = None
+        current_reading = None
+        if values.get("pump_reading") is not None:
+            setting = conn.execute(
+                "SELECT id, setting_value FROM system_settings WHERE setting_name = %s FOR UPDATE",
+                ("pump_current_reading",),
+            ).fetchone()
+            if setting is None:
+                return None, "pump_setting_missing"
+            current_reading = float(setting["setting_value"] or 0)
         fuel = conn.execute(
             """INSERT INTO fuel (vehicle_id, driver_id, date, liters, mileage, cost)
                VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
@@ -230,15 +242,7 @@ def create_fuel_transaction(values: dict):
             (values["date"], liters, f"Ανεφοδιασμός {vehicle['plate']}"),
         ).fetchone()
         pump_updated = False
-        current_reading = None
         if values.get("pump_reading") is not None:
-            setting = conn.execute(
-                "SELECT id, setting_value FROM system_settings WHERE setting_name = %s FOR UPDATE",
-                ("pump_current_reading",),
-            ).fetchone()
-            if setting is None:
-                return None, "pump_setting_missing"
-            current_reading = float(setting["setting_value"] or 0)
             new_reading = float(values["pump_reading"])
             delta = new_reading - current_reading
             if delta >= 0 and abs(delta - liters) <= 1.0:

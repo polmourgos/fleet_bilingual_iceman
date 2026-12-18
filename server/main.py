@@ -227,7 +227,10 @@ def get_fuel(record_id: int, user=Depends(require_roles(*READ_ROLES))):
 
 @app.post("/api/v1/fuel", status_code=201)
 def create_fuel(payload: FuelCreate, user=Depends(require_roles(*WRITE_ROLES))):
-    return _extra_create("fuel", payload)
+    raise HTTPException(
+        status_code=409,
+        detail="Create fuel through /api/v1/fuel/transaction so tank consumption stays consistent",
+    )
 
 
 

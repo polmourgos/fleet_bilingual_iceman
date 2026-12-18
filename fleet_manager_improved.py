@@ -74,6 +74,32 @@ class FleetManagerImproved(ValidationMixin):
         
         # Initialize application
         self._setup_window()
+
+        # Fail closed for LAN mode until every GUI data path has migrated.
+        # The current screens still use DatabaseManager/SQLite directly, so
+        # silently continuing here would create a separate local data store.
+        from config import load_user_setting
+        from client.connection import profile_from_settings, gui_mode_supported
+        try:
+            connection_profile = profile_from_settings({
+                "connection_mode": load_user_setting("connection_mode", "local"),
+                "fleet_server_url": load_user_setting("fleet_server_url", ""),
+            })
+            if not gui_mode_supported(connection_profile):
+                messagebox.showwarning(
+                    "LAN σύνδεση μη διαθέσιμη",
+                    "Η λειτουργία LAN δεν έχει ενεργοποιηθεί ακόμη στο περιβάλλον "
+                    "εργασίας. Οι οθόνες χρησιμοποιούν ακόμη την τοπική SQLite. "
+                    "Η εφαρμογή θα κλείσει για να μην καταχωριστούν δεδομένα σε "
+                    "διαφορετική βάση."
+                )
+                self.root.destroy()
+                return
+        except ValueError as exc:
+            messagebox.showerror("Σφάλμα ρυθμίσεων σύνδεσης", str(exc))
+            self.root.destroy()
+            return
+
         self._setup_database()
         
         # Authenticate user

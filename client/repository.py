@@ -40,6 +40,52 @@ class LanFleetRepository:
     def drivers(self):
         return self._all_records("drivers")
 
+    def vehicle_tree_rows(self, search_term=""):
+        """Return the legacy vehicle Treeview columns without exposing SQL rows."""
+        needle = _normalize_lookup(search_term)
+        rows = self.vehicles()
+        rows.sort(key=lambda row: _normalize_lookup(row.get("plate", "")))
+        if needle:
+            rows = [row for row in rows
+                    if needle in _normalize_lookup(row.get("plate", ""))]
+        return [
+            (row.get("plate", ""), row.get("brand") or "",
+             row.get("vtype") or "", row.get("purpose") or "")
+            for row in rows
+        ]
+
+    def driver_tree_rows(self, search_term=""):
+        """Return the legacy driver Treeview columns in stable display order."""
+        needle = _normalize_lookup(search_term)
+        rows = self.drivers()
+        rows.sort(key=lambda row: (
+            _normalize_lookup(row.get("name", "")),
+            _normalize_lookup(row.get("surname", "")),
+        ))
+        if needle:
+            rows = [row for row in rows if needle in _normalize_lookup(
+                f"{row.get('name', '')} {row.get('surname', '')}"
+            )]
+        return [
+            (row.get("name", ""), row.get("surname", ""), row.get("notes") or "")
+            for row in rows
+        ]
+
+    def vehicle_by_plate(self, plate):
+        target = _normalize_lookup(plate)
+        for row in self.vehicles():
+            if _normalize_lookup(row.get("plate", "")) == target:
+                return row
+        return None
+
+    def driver_by_name(self, name, surname):
+        target = (_normalize_lookup(name), _normalize_lookup(surname))
+        for row in self.drivers():
+            if (_normalize_lookup(row.get("name", "")),
+                _normalize_lookup(row.get("surname", ""))) == target:
+                return row
+        return None
+
     def movements(self):
         return self._all_records("movements")
 

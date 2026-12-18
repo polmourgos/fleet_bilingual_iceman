@@ -228,3 +228,43 @@ def test_fuel_transaction_service_rejects_insufficient_tank_before_inserts(monke
     assert result is None
     assert error == "insufficient_tank"
     assert not any("INSERT INTO fuel" in query or "INSERT INTO tank" in query for query in calls)
+
+def test_tank_refill_service_rejects_capacity_overflow_before_insert(monkeypatch):
+    from server import services
+    calls = []
+    class Result:
+        def fetchone(self): return {"balance": 9800}
+    class Connection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=()):
+            calls.append(query)
+            return Result()
+    monkeypatch.setattr(services, "connect", lambda: Connection())
+    with pytest.raises(services.TankCapacityExceeded):
+        services.create_extra_record("tank", {"date": "2026-12-18", "liters": 300, "type": "fill"})
+    assert calls[0] == "LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE"
+    assert not any("INSERT INTO" in query for query in calls)
+
+
+def test_tank_update_service_rejects_capacity_overflow(monkeypatch):
+    from server import services
+    calls = []
+    class Result:
+        def __init__(self, row): self.row = row
+        def fetchone(self): return self.row
+    class Connection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=()):
+            calls.append((query, params))
+            if "SELECT * FROM tank" in query:
+                return Result({"id": 5, "date": "2026-12-17", "liters": 100, "type": "fill", "notes": None})
+            if "AS balance FROM tank WHERE id <>" in query:
+                return Result({"balance": 9900})
+            return Result(None)
+    monkeypatch.setattr(services, "connect", lambda: Connection())
+    with pytest.raises(services.TankCapacityExceeded):
+        services.update_extra_record("tank", 5, {"liters": 200})
+    assert "FOR UPDATE" in calls[1][0]
+    assert not any("UPDATE tank SET" in query for query, _ in calls)

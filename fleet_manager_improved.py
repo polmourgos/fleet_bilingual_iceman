@@ -4291,15 +4291,17 @@ class FleetManagerImproved(ValidationMixin):
             return
         
         try:
-            # Get vehicle photo path from database
-            self.db.cursor.execute("SELECT photo_path FROM vehicles WHERE plate = ?", (plate,))
-            result = self.db.cursor.fetchone()
-            
-            if not result or not result[0]:
+            # In LAN mode each workstation owns its own photo file and index.
+            if self.lan_repository:
+                from client.local_assets import get_vehicle_photo
+                photo_path = get_vehicle_photo(plate)
+            else:
+                self.db.cursor.execute("SELECT photo_path FROM vehicles WHERE plate = ?", (plate,))
+                result = self.db.cursor.fetchone()
+                photo_path = result[0] if result else None
+            if not photo_path:
                 messagebox.showinfo(tr("photo_window_title", self.language), tr("vehicle_photo_none", self.language))
                 return
-            
-            photo_path = result[0]
             if not os.path.exists(photo_path):
                 messagebox.showerror(tr("general_error_title", self.language), tr("vehicle_photo_not_found", self.language))
                 return

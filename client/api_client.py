@@ -108,3 +108,8 @@ class FleetApiClient:
     def create_fuel_transaction(self, values: dict):
         """Create fuel, tank consumption and optional pump update atomically."""
         return self._request("POST", "/api/v1/fuel/transaction", values)
+
+    def update_pump_reading(self, new_reading: float, notes=None):
+        return self._request("POST", "/api/v1/pump/reading", {
+            "new_reading": new_reading, "notes": notes,
+        })

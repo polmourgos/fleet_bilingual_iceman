@@ -28,6 +28,7 @@ Restrict TCP/8000 to the trusted LAN in Windows Firewall. Do not expose this ser
 - `admin`: read and write.
 - `operator`: read and write.
 - `viewer`: read only.
+- Central system-setting updates are restricted to `admin`; operators cannot change server-wide settings.
 - Every domain endpoint requires a valid bearer token.
 - Deletes are intentionally not exposed yet: the current schema has cascading foreign keys, so a generic delete could erase related movements or fuel records.
 - Movement numbers come from a PostgreSQL sequence. If a transaction fails after obtaining a number, a gap may remain; numbers are never reused.

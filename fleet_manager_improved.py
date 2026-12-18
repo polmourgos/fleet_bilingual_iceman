@@ -3242,8 +3242,18 @@ class FleetManagerImproved(ValidationMixin):
             
             # Get purposes from database
             category = None if category_filter == "all" else category_filter
-            purposes = self.db.get_purposes(category=category, active_only=not show_inactive)
-            
+            if self.lan_repository:
+                purposes = self.lan_repository.purposes(
+                    active_only=not show_inactive, category=category
+                )
+                purposes = [
+                    (row.get("id"), row.get("name", ""), row.get("description"),
+                     row.get("category") or "general", row.get("active", 1))
+                    for row in purposes
+                ]
+            else:
+                purposes = self.db.get_purposes(category=category, active_only=not show_inactive)
+
             for purpose in purposes:
                 purpose_id, name, description, category, active = purpose
                 
@@ -3273,9 +3283,15 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showwarning("Προειδοποίηση", tr("purpose_enter_name", self.language))
                 return
             
-            # Add to database
-            purpose_id = self.db.add_purpose(name, description, category)
-            
+            # Add to the selected shared or local repository.
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                created = self.lan_repository.create_purpose(name, description, category)
+                purpose_id = created.get("id") if isinstance(created, dict) else None
+            else:
+                purpose_id = self.db.add_purpose(name, description, category)
+
             if purpose_id:
                 messagebox.showinfo("Επιτυχία", tr("purpose_added", self.language))
                 self._clear_purpose_form()
@@ -3305,8 +3321,19 @@ class FleetManagerImproved(ValidationMixin):
                 messagebox.showwarning("Προειδοποίηση", tr("purpose_enter_name", self.language))
                 return
             
-            # Update in database
-            if self.db.update_purpose(purpose_id, name=name, description=description, category=category):
+            # Update in the selected shared or local repository.
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                updated = self.lan_repository.update_purpose(
+                    int(purpose_id), name=name, description=description, category=category
+                )
+                update_ok = updated is not None
+            else:
+                update_ok = self.db.update_purpose(
+                    purpose_id, name=name, description=description, category=category
+                )
+            if update_ok:
                 messagebox.showinfo("Επιτυχία", tr("purpose_updated", self.language))
                 self._clear_purpose_form()
                 self._load_purposes()
@@ -3331,7 +3358,14 @@ class FleetManagerImproved(ValidationMixin):
             purpose_name = purpose_data[0]
             
             if messagebox.askyesno(tr("purpose_confirm_title", self.language), tr("purpose_confirm_deactivate", self.language)):
-                if self.db.delete_purpose(purpose_id):
+                if self.lan_repository:
+                    if self.permissions:
+                        self.permissions.require_write()
+                    changed = self.lan_repository.update_purpose(int(purpose_id), active=0)
+                    change_ok = changed is not None
+                else:
+                    change_ok = self.db.delete_purpose(purpose_id)
+                if change_ok:
                     messagebox.showinfo("Επιτυχία", tr("purpose_deactivated", self.language))
                     self._clear_purpose_form()
                     self._load_purposes()
@@ -3355,7 +3389,14 @@ class FleetManagerImproved(ValidationMixin):
             purpose_data = self.tree_purposes.item(purpose_id)["values"]
             purpose_name = purpose_data[0]
             
-            if self.db.restore_purpose(purpose_id):
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                changed = self.lan_repository.update_purpose(int(purpose_id), active=1)
+                change_ok = changed is not None
+            else:
+                change_ok = self.db.restore_purpose(purpose_id)
+            if change_ok:
                 messagebox.showinfo("Επιτυχία", tr("purpose_restored", self.language))
                 self._clear_purpose_form()
                 self._load_purposes()
@@ -3402,7 +3443,13 @@ class FleetManagerImproved(ValidationMixin):
         """Update purpose comboboxes in other tabs"""
         try:
             # Get active purposes
-            purpose_names = self.db.get_purpose_names(active_only=True)
+            if self.lan_repository:
+                purpose_names = [
+                    row.get("name", "")
+                    for row in self.lan_repository.purposes(active_only=True)
+                ]
+            else:
+                purpose_names = self.db.get_purpose_names(active_only=True)
             
             # Update movement tab combobox
             if hasattr(self, 'mov_purpose_combobox'):

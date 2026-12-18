@@ -131,3 +131,18 @@ def test_atomic_fuel_and_pump_methods_use_dedicated_endpoints(monkeypatch):
         ("POST", "/api/v1/fuel/transaction", {"vehicle_id": 1}),
         ("POST", "/api/v1/pump/reading", {"new_reading": 100, "notes": "manual"}),
     ]
+
+def test_unauthorized_response_clears_expired_session(monkeypatch):
+    import urllib.error
+    import client.api_client as module
+    def unauthorized(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"detail":"Invalid or expired token"}'))
+    monkeypatch.setattr(module.urllib.request, "urlopen", unauthorized)
+    client = FleetApiClient("http://127.0.0.1:8000")
+    client._token, client._username, client._role = "expired", "operator", "operator"
+    with pytest.raises(ApiError) as error:
+        client.sync_version()
+    assert error.value.status_code == 401
+    assert not client.authenticated
+    assert client.username is None
+    assert client.role is None

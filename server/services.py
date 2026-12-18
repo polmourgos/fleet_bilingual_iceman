@@ -262,3 +262,31 @@ def create_fuel_transaction(values: dict):
             "fuel": fuel, "tank": tank, "tank_balance": tank_balance - liters,
             "pump_updated": pump_updated, "pump_current_reading": current_reading,
         }, None
+
+def update_pump_reading(new_reading: float, notes: str | None = None):
+    """Lock and update the shared pump counter while recording its audit row."""
+    with connect() as conn:
+        setting = conn.execute(
+            "SELECT id, setting_value FROM system_settings WHERE setting_name = %s FOR UPDATE",
+            ("pump_current_reading",),
+        ).fetchone()
+        if setting is None:
+            return None, "pump_setting_missing"
+        current = float(setting["setting_value"] or 0)
+        new_value = float(new_reading)
+        if new_value < current:
+            return None, "pump_reading_lower"
+        dispensed = new_value - current
+        if dispensed <= 0:
+            return {"current_reading": current, "liters_dispensed": 0}, "no_change"
+        conn.execute(
+            """INSERT INTO pump (date, reading, liters_dispensed, notes)
+               VALUES (CURRENT_TIMESTAMP, %s, %s, %s)""",
+            (new_value, dispensed, notes or "Ενημέρωση μετρητή αντλίας"),
+        )
+        conn.execute(
+            "UPDATE system_settings SET setting_value = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+            (str(new_value), setting["id"]),
+        )
+        _bump_version(conn)
+        return {"current_reading": new_value, "liters_dispensed": dispensed}, None

@@ -31,6 +31,10 @@ class FleetApiClient:
     def role(self):
         return self._role
 
+    @property
+    def username(self):
+        return self._username
+
     def _request(self, method: str, path: str, payload=None):
         url = f"{self.base_url}{path}"
         body = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -54,12 +58,18 @@ class FleetApiClient:
             raise ApiError(0, f"Cannot connect to Fleet server: {exc}") from exc
 
     def login(self, username: str, password: str):
+        # Never retain an earlier session if a subsequent login attempt fails.
+        self.logout()
         result = self._request("POST", "/api/v1/auth/login", {
             "username": username, "password": password,
         })
-        self._token = result["access_token"]
+        token = result.get("access_token")
+        role = result.get("role")
+        if not token or role not in {"admin", "operator", "viewer"}:
+            raise ApiError(502, "Fleet server returned an invalid login response")
+        self._token = token
         self._username = username
-        self._role = result["role"]
+        self._role = role
         return result
 
     def logout(self):

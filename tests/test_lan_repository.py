@@ -204,3 +204,16 @@ def test_repository_rejects_movement_with_missing_related_records():
         "date": "2026-12-18", "start_km": 10, "end_km": None}]
     with pytest.raises(ValueError, match="missing vehicle or driver"):
         LanFleetRepository(api).movement_rows("2026-12-18")
+
+
+
+def test_repository_returns_latest_vehicle_kilometers():
+    api = FakeApi()
+    api.rows["movements"] = [
+        {"id": 1, "vehicle_id": 4, "start_km": 100, "end_km": 130},
+        {"id": 2, "vehicle_id": 4, "start_km": 135, "end_km": None},
+        {"id": 3, "vehicle_id": 8, "start_km": 900, "end_km": 950},
+    ]
+    repo = LanFleetRepository(api)
+    assert repo.latest_vehicle_km(4) == 135
+    assert repo.latest_vehicle_km(99) is None

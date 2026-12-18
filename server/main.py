@@ -199,6 +199,8 @@ def _extra_get(table: str, record_id: int):
 def _extra_create(table: str, payload):
     try:
         return services.create_extra_record(table, payload.model_dump())
+    except services.TankCapacityExceeded as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except IntegrityError:
         _handle_integrity_error()
 
@@ -208,6 +210,8 @@ def _extra_update(table: str, record_id: int, payload):
         row = services.update_extra_record(
             table, record_id, payload.model_dump(exclude_unset=True)
         )
+    except services.TankCapacityExceeded as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except IntegrityError:
         _handle_integrity_error()
     if row is None:

@@ -2741,7 +2741,15 @@ class FleetManagerImproved(ValidationMixin):
                                  fg=THEMES[self.current_theme]["fg"],
                                  bg=THEMES[self.current_theme]["bg"], justify="left")
             info_label.pack(pady=(0, 20))
-        except:
+        except Exception as e:
+            if self.lan_repository:
+                logging.error(f"Cannot read shared tank level before refill: {e}")
+                messagebox.showerror(
+                    tr("general_error_title", self.language),
+                    f"Δεν ήταν δυνατή η ανάκτηση της στάθμης της κεντρικής δεξαμενής: {e}"
+                )
+                dialog.destroy()
+                return
             current_level = 0
             remaining_capacity = TANK_CAPACITY
         

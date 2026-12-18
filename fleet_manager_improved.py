@@ -2114,8 +2114,10 @@ class FleetManagerImproved(ValidationMixin):
             if self.lan_repository:
                 if self.permissions:
                     self.permissions.require_write()
+                # Photo files remain local to each workstation; do not store
+                # a client-specific filesystem path in the shared database.
                 self.lan_repository.create_vehicle(
-                    validated_plate, brand, vtype, purpose, photo_path or None
+                    validated_plate, brand, vtype, purpose, None
                 )
             else:
                 self.db.cursor.execute("""
@@ -2169,7 +2171,7 @@ class FleetManagerImproved(ValidationMixin):
                     raise ValueError("Το επιλεγμένο όχημα δεν βρέθηκε στον server")
                 self.lan_repository.update_vehicle(
                     record["id"], plate=validated_plate, brand=brand,
-                    vtype=vtype, purpose=purpose, photo_path=photo_path or None
+                    vtype=vtype, purpose=purpose, photo_path=None
                 )
             else:
                 self.db.cursor.execute("""
@@ -2267,7 +2269,7 @@ class FleetManagerImproved(ValidationMixin):
                     photo_path = result[0] if result else None
                 if photo_path:
                     self.photo_path_var.set(photo_path)
-                    self.photo_label.config(text=os.path.basename(result[0]))
+                    self.photo_label.config(text=os.path.basename(photo_path))
                 else:
                     self.photo_path_var.set("")
                     self.photo_label.config(text=tr("no_photo_selected", self.language))
@@ -4535,6 +4537,8 @@ class FleetManagerImproved(ValidationMixin):
             parts = driver_name.split(' ', 1)
             if len(parts) == 2:
                 name, surname = parts
+                if self.lan_repository:
+                    return self.lan_repository.driver_id_by_name(name, surname)
                 self.db.cursor.execute(
                     "SELECT id FROM drivers WHERE name = ? AND surname = ?",
                     (name, surname)
@@ -4548,6 +4552,8 @@ class FleetManagerImproved(ValidationMixin):
     def _get_vehicle_id(self, plate):
         """Get vehicle ID from plate"""
         try:
+            if self.lan_repository:
+                return self.lan_repository.vehicle_id_by_plate(plate)
             self.db.cursor.execute("SELECT id FROM vehicles WHERE plate = ?", (plate,))
             result = self.db.cursor.fetchone()
             return result[0] if result else None
@@ -4558,6 +4564,8 @@ class FleetManagerImproved(ValidationMixin):
     def _is_vehicle_active(self, vehicle_id):
         """Check if vehicle has active movement"""
         try:
+            if self.lan_repository:
+                return self.lan_repository.is_vehicle_active(vehicle_id)
             self.db.cursor.execute(
                 "SELECT COUNT(*) FROM movements WHERE vehicle_id = ? AND end_km IS NULL",
                 (vehicle_id,)

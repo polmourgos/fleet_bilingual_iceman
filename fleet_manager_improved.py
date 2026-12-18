@@ -3473,20 +3473,41 @@ class FleetManagerImproved(ValidationMixin):
             )
             
             if filename:
-                self.db.cursor.execute("""
-              SELECT m.date, d.name || ' ' || d.surname as driver, v.plate, 
-                  m.start_km, m.end_km, m.route, m.purpose,
-                           (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)) as total_km,
-                           COALESCE(m.movement_number, 0) as movement_num
-                    FROM movements m
-                    JOIN drivers d ON m.driver_id = d.id
-                    JOIN vehicles v ON m.vehicle_id = v.id
-                    ORDER BY m.date DESC
-                """)
-                
-                headers = [tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("col_start_km_short", self.language), tr("col_end_km_short", self.language), 
-                          tr("col_route", self.language), tr("col_purpose", self.language), tr("report_total_km", self.language), tr("col_movement_number", self.language)]
-                data = self.db.cursor.fetchall()
+                if self.lan_repository:
+                    vehicles = {row["id"]: row for row in self.lan_repository.vehicles()}
+                    drivers = {row["id"]: row for row in self.lan_repository.drivers()}
+                    movement_rows = self.lan_repository.movements()
+                    movement_rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                    data = []
+                    for item in movement_rows:
+                        vehicle_row = vehicles.get(item.get("vehicle_id"))
+                        driver_row = drivers.get(item.get("driver_id"))
+                        if vehicle_row is None or driver_row is None:
+                            raise ValueError(f"Movement {item.get('id')} has a missing vehicle or driver")
+                        start_km = item.get("start_km") or 0
+                        end_km = item.get("end_km")
+                        data.append((
+                            item.get("date", ""),
+                            f"{driver_row.get('name', '')} {driver_row.get('surname', '')}".strip(),
+                            vehicle_row.get("plate", ""), start_km, end_km,
+                            item.get("route") or "", item.get("purpose") or "",
+                            (end_km or 0) - start_km, item.get("movement_number") or 0,
+                        ))
+                else:
+                    self.db.cursor.execute("""
+                        SELECT m.date, d.name || ' ' || d.surname as driver, v.plate,
+                               m.start_km, m.end_km, m.route, m.purpose,
+                               (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)) as total_km,
+                               COALESCE(m.movement_number, 0) as movement_num
+                        FROM movements m
+                        JOIN drivers d ON m.driver_id = d.id
+                        JOIN vehicles v ON m.vehicle_id = v.id
+                        ORDER BY m.date DESC
+                    """)
+                    data = self.db.cursor.fetchall()
+
+                headers = [tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("col_start_km_short", self.language), tr("col_end_km_short", self.language),
+                           tr("col_route", self.language), tr("col_purpose", self.language), tr("report_total_km", self.language), tr("col_movement_number", self.language)]
                 
                 if export_to_csv(data, headers, filename):
                     self.status_bar.set_status(tr("status_movements_exported", self.language))
@@ -3505,16 +3526,34 @@ class FleetManagerImproved(ValidationMixin):
             )
             
             if filename:
-                self.db.cursor.execute("""
-                    SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
-                    FROM fuel f
-                    JOIN drivers d ON f.driver_id = d.id
-                    JOIN vehicles v ON f.vehicle_id = v.id
-                    ORDER BY f.date DESC
-                """)
-                
+                if self.lan_repository:
+                    vehicles = {row["id"]: row for row in self.lan_repository.vehicles()}
+                    drivers = {row["id"]: row for row in self.lan_repository.drivers()}
+                    fuel_rows = self.lan_repository.fuel_entries()
+                    fuel_rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                    data = []
+                    for item in fuel_rows:
+                        vehicle_row = vehicles.get(item.get("vehicle_id"))
+                        driver_row = drivers.get(item.get("driver_id"))
+                        if vehicle_row is None or driver_row is None:
+                            raise ValueError(f"Fuel record {item.get('id')} has a missing vehicle or driver")
+                        data.append((
+                            item.get("date", ""),
+                            f"{driver_row.get('name', '')} {driver_row.get('surname', '')}".strip(),
+                            vehicle_row.get("plate", ""), item.get("liters") or 0,
+                            item.get("mileage"), item.get("cost") or 0,
+                        ))
+                else:
+                    self.db.cursor.execute("""
+                        SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
+                        FROM fuel f
+                        JOIN drivers d ON f.driver_id = d.id
+                        JOIN vehicles v ON f.vehicle_id = v.id
+                        ORDER BY f.date DESC
+                    """)
+                    data = self.db.cursor.fetchall()
+
                 headers = [tr("report_date", self.language), tr("report_driver", self.language), tr("report_vehicle", self.language), tr("report_liters", self.language), tr("col_odometer", self.language), tr("report_cost", self.language)]
-                data = self.db.cursor.fetchall()
                 
                 if export_to_csv(data, headers, filename):
                     self.status_bar.set_status(tr("status_fuel_exported", self.language))

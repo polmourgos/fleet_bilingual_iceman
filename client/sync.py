@@ -50,6 +50,10 @@ class SyncMonitor:
                 self._version = current
                 self.on_change(previous, current)
         except Exception as exc:
+            # Authentication loss is terminal for this monitor. Re-polling every
+            # few seconds with an expired token would only create repeated errors.
+            if getattr(exc, "status_code", None) == 401:
+                self.stop()
             if self.on_error:
                 self.on_error(exc)
         finally:

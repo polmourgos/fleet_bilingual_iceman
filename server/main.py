@@ -94,8 +94,8 @@ def _handle_integrity_error():
 
 
 @app.get("/api/v1/vehicles")
-def list_vehicles(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return services.list_records("vehicles", limit)
+def list_vehicles(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return services.list_records("vehicles", limit, offset)
 
 
 @app.get("/api/v1/vehicles/{record_id}")
@@ -123,8 +123,8 @@ def update_vehicle(record_id: int, payload: VehicleUpdate, user=Depends(require_
 
 
 @app.get("/api/v1/drivers")
-def list_drivers(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return services.list_records("drivers", limit)
+def list_drivers(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return services.list_records("drivers", limit, offset)
 
 
 @app.get("/api/v1/drivers/{record_id}")
@@ -152,8 +152,8 @@ def update_driver(record_id: int, payload: DriverUpdate, user=Depends(require_ro
 
 
 @app.get("/api/v1/movements")
-def list_movements(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return services.list_records("movements", limit)
+def list_movements(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return services.list_records("movements", limit, offset)
 
 
 @app.get("/api/v1/movements/{record_id}")
@@ -185,8 +185,8 @@ def update_movement(record_id: int, payload: MovementUpdate, user=Depends(requir
 
 
 # Fuel, tank, pump, purposes and settings endpoints
-def _extra_list(table: str, limit: int):
-    return services.list_extra_records(table, limit)
+def _extra_list(table: str, limit: int, offset: int):
+    return services.list_extra_records(table, limit, offset)
 
 
 def _extra_get(table: str, record_id: int):
@@ -216,8 +216,8 @@ def _extra_update(table: str, record_id: int, payload):
 
 
 @app.get("/api/v1/fuel")
-def list_fuel(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return _extra_list("fuel", limit)
+def list_fuel(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("fuel", limit, offset)
 
 
 @app.get("/api/v1/fuel/{record_id}")
@@ -236,8 +236,8 @@ def update_fuel(record_id: int, payload: FuelUpdate, user=Depends(require_roles(
 
 
 @app.get("/api/v1/tank")
-def list_tank(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return _extra_list("tank", limit)
+def list_tank(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("tank", limit, offset)
 
 
 @app.get("/api/v1/tank/{record_id}")
@@ -256,8 +256,8 @@ def update_tank(record_id: int, payload: TankUpdate, user=Depends(require_roles(
 
 
 @app.get("/api/v1/pump")
-def list_pump(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return _extra_list("pump", limit)
+def list_pump(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("pump", limit, offset)
 
 
 @app.get("/api/v1/pump/{record_id}")
@@ -271,8 +271,8 @@ def create_pump(payload: PumpCreate, user=Depends(require_roles(*WRITE_ROLES))):
 
 
 @app.get("/api/v1/purposes")
-def list_purposes(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return _extra_list("purposes", limit)
+def list_purposes(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("purposes", limit, offset)
 
 
 @app.get("/api/v1/purposes/{record_id}")
@@ -291,8 +291,8 @@ def update_purpose(record_id: int, payload: PurposeUpdate, user=Depends(require_
 
 
 @app.get("/api/v1/settings")
-def list_settings(limit: int = Query(default=200, ge=1, le=500), user=Depends(require_roles(*READ_ROLES))):
-    return _extra_list("system_settings", limit)
+def list_settings(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):
+    return _extra_list("system_settings", limit, offset)
 
 
 @app.patch("/api/v1/settings/{record_id}")

@@ -2723,10 +2723,17 @@ class FleetManagerImproved(ValidationMixin):
         
         # Current level info
         try:
-            self.db.cursor.execute(
-                "SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank"
-            )
-            current_level = self.db.cursor.fetchone()[0] or 0
+            if self.lan_repository:
+                tank_rows = self.lan_repository.tank_entries()
+                current_level = sum(
+                    (row.get("liters") or 0) * (1 if row.get("type") == "fill" else -1)
+                    for row in tank_rows
+                )
+            else:
+                self.db.cursor.execute(
+                    "SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank"
+                )
+                current_level = self.db.cursor.fetchone()[0] or 0
             remaining_capacity = TANK_CAPACITY - current_level
             
             info_text = f"🔵 Τρέχον Επίπεδο: {current_level:.1f}L\n🛢️ Συνολική Χωρητικότητα: {TANK_CAPACITY:,.0f}L\n✨ Διαθέσιμος Χώρος: {remaining_capacity:.1f}L"
@@ -2781,12 +2788,18 @@ class FleetManagerImproved(ValidationMixin):
                     return
                 
                 # Add refill to tank
-                self.db.cursor.execute("""
-                    INSERT INTO tank (date, liters, type, notes)
-                    VALUES (?, ?, 'fill', ?)
-                """, (datetime.now().strftime("%Y-%m-%d"), liters, notes))
-                
-                self.db.conn.commit()
+                if self.lan_repository:
+                    if self.permissions:
+                        self.permissions.require_write()
+                    self.lan_repository.create_tank_entry(
+                        datetime.now().strftime("%Y-%m-%d"), liters, "fill", notes
+                    )
+                else:
+                    self.db.cursor.execute("""
+                        INSERT INTO tank (date, liters, type, notes)
+                        VALUES (?, ?, 'fill', ?)
+                    """, (datetime.now().strftime("%Y-%m-%d"), liters, notes))
+                    self.db.conn.commit()
                 self._update_tank_level()
                 
                 messagebox.showinfo(tr("success_message_title", self.language), tr("tank_refill_success_msg", self.language))
@@ -2851,20 +2864,32 @@ class FleetManagerImproved(ValidationMixin):
         
         # Load data
         try:
-            self.db.cursor.execute("""
-                SELECT date, type, liters, notes 
-                FROM tank 
-                ORDER BY date DESC, id DESC
-            """)
-            
-            for row in self.db.cursor.fetchall():
-                type_display = tr("tank_type_fill", self.language) if row[1] == 'fill' else tr("tank_type_consume", self.language)
-                tree.insert("", "end", values=(
-                    row[0],  # date
-                    type_display,  # type
-                    f"{row[2]:.1f}L",  # liters
-                    row[3] or ""  # notes
-                ))
+            if self.lan_repository:
+                rows = self.lan_repository.tank_entries()
+                rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                for row in rows:
+                    entry_type = row.get("type")
+                    type_display = tr("tank_type_fill", self.language) if entry_type == "fill" else tr("tank_type_consume", self.language)
+                    tree.insert("", "end", values=(
+                        row.get("date", ""),
+                        type_display,
+                        f"{(row.get('liters') or 0):.1f}L",
+                        row.get("notes") or ""
+                    ))
+            else:
+                self.db.cursor.execute("""
+                    SELECT date, type, liters, notes 
+                    FROM tank 
+                    ORDER BY date DESC, id DESC
+                """)
+                for row in self.db.cursor.fetchall():
+                    type_display = tr("tank_type_fill", self.language) if row[1] == 'fill' else tr("tank_type_consume", self.language)
+                    tree.insert("", "end", values=(
+                        row[0],  # date
+                        type_display,  # type
+                        f"{row[2]:.1f}L",  # liters
+                        row[3] or ""  # notes
+                    ))
         except Exception as e:
             logging.error(f"Error loading tank history: {e}")
         
@@ -4641,10 +4666,17 @@ class FleetManagerImproved(ValidationMixin):
     def _update_tank_level(self):
         """Update tank level display"""
         try:
-            self.db.cursor.execute(
-                "SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank"
-            )
-            level = self.db.cursor.fetchone()[0] or 0
+            if self.lan_repository:
+                tank_rows = self.lan_repository.tank_entries()
+                level = sum(
+                    (row.get("liters") or 0) * (1 if row.get("type") == "fill" else -1)
+                    for row in tank_rows
+                )
+            else:
+                self.db.cursor.execute(
+                    "SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank"
+                )
+                level = self.db.cursor.fetchone()[0] or 0
             
             # Calculate percentage
             percentage = (level / TANK_CAPACITY) * 100 if TANK_CAPACITY > 0 else 0

@@ -112,6 +112,10 @@ def test_import_sqlite_into_isolated_postgres_schema(tmp_path, monkeypatch):
 
     isolated_url = make_conninfo(database_url, options=f"-c search_path={schema}")
     monkeypatch.setenv("FLEET_DATABASE_URL", isolated_url)
+    from pathlib import Path
+    migration = Path(__file__).parents[1] / "server" / "migrations" / "001_domain_schema.sql"
+    with psycopg.connect(isolated_url) as target:
+        target.execute(migration.read_text(encoding="utf-8"))
     source = tmp_path / "legacy-fleet.db"
     _make_legacy_database(source)
 

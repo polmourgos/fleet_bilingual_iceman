@@ -116,6 +116,8 @@ def test_import_sqlite_into_isolated_postgres_schema(tmp_path, monkeypatch):
     migration = Path(__file__).parents[1] / "server" / "migrations" / "001_domain_schema.sql"
     with psycopg.connect(isolated_url) as target:
         target.execute(migration.read_text(encoding="utf-8"))
+        target.execute("CREATE TABLE app_metadata (key TEXT PRIMARY KEY, value BIGINT NOT NULL)")
+        target.execute("INSERT INTO app_metadata(key, value) VALUES (%s, %s)", ("data_version", 1))
     source = tmp_path / "legacy-fleet.db"
     _make_legacy_database(source)
 
@@ -139,6 +141,15 @@ def test_import_sqlite_into_isolated_postgres_schema(tmp_path, monkeypatch):
                 "INSERT INTO vehicles (plate) VALUES ('ΝΕΟ 1') RETURNING id"
             ).fetchone()[0]
             assert next_vehicle_id == 8
+
+        from server import services
+        fuel = services.create_extra_record("fuel", {
+            "vehicle_id": 7, "driver_id": 9, "date": "2026-01-04",
+            "liters": 25.5, "mileage": 1300, "cost": 51.0,
+        })
+        assert fuel["liters"] == 25.5
+        updated = services.update_extra_record("purposes", 19, {"active": 0})
+        assert updated["active"] == 0
     finally:
         with psycopg.connect(database_url, autocommit=True) as admin:
             admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

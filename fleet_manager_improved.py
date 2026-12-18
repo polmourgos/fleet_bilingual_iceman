@@ -504,11 +504,12 @@ class FleetManagerImproved(ValidationMixin):
         tools_menu.add_command(label=tr("menu_system_stats", self.language), command=self._show_system_stats)
         tools_menu.add_command(label=tr("menu_cleanup", self.language), command=self._cleanup_old_data)
         tools_menu.add_separator()
-        self.user_management_menu = tools_menu.add_command(
+        tools_menu.add_command(
             label="Διαχείριση χρηστών (κεντρικός server)",
             command=self._open_user_management_dialog,
             state="disabled",
         )
+        self.user_management_menu = (tools_menu, tools_menu.index("end"))
 
         # Help menu
         help_menu = tk.Menu(menubar, tearoff=0, bg=THEMES[self.current_theme]["bg"],
@@ -549,13 +550,17 @@ class FleetManagerImproved(ValidationMixin):
         if not api_client or not api_client.authenticated:
             raise ValueError("An authenticated LAN API client is required")
         profile = ConnectionProfile(mode="lan", server_url=api_client.base_url)
-        if gui_mode_supported(profile):
-            raise RuntimeError("Unexpected LAN GUI capability state")
+        if not gui_mode_supported(profile):
+            raise RuntimeError(
+                "Η εφαρμογή δεν υποστηρίζει ακόμη συνεδρία LAN. "
+                "Η σύνδεση θα ενεργοποιηθεί όταν ολοκληρωθεί η μεταφορά όλων των οθονών."
+            )
         self.api_client = api_client
         self.permissions = permissions_for_role(api_client.role)
         if self.user_management_menu is not None:
+            menu, index = self.user_management_menu
             state = "normal" if self.permissions.can_manage_users else "disabled"
-            self.root.nametowidget(self.user_management_menu).configure(state=state)
+            menu.entryconfigure(index, state=state)
 
     def _clear_lan_session(self):
         """Clear credentials and role state when a LAN session ends."""
@@ -568,7 +573,8 @@ class FleetManagerImproved(ValidationMixin):
         self.permissions = None
         if self.user_management_menu is not None:
             try:
-                self.root.nametowidget(self.user_management_menu).configure(state="disabled")
+                menu, index = self.user_management_menu
+                menu.entryconfigure(index, state="disabled")
             except Exception:
                 pass
 

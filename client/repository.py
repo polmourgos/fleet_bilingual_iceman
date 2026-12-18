@@ -190,7 +190,7 @@ class LanFleetRepository:
         if driver is None: return None
         movements = [row for row in self.movements() if row.get("driver_id") == driver_id
                      and self._within_date_range(row.get("date"), start_date, end_date)]
-        fuels = [row for row in self.fuel_entries() if row.get("driver_id") == driver_id
+        all_fuels = self.fuel_entries()
                  and self._within_date_range(row.get("date"), start_date, end_date)]
         completed = [row for row in movements if row.get("end_km") is not None]
         total_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed)
@@ -216,7 +216,7 @@ class LanFleetRepository:
         monthly = []
         for month in sorted(movement_months, reverse=True)[:12]:
             month_movements = [row for row in completed if str(row.get("date") or "").startswith(month)]
-            month_fuel = sum(float(row.get("liters") or 0) for row in self.fuel_entries()
+            month_fuel = sum(float(row.get("liters") or 0) for row in all_fuels
                              if row.get("driver_id") == driver_id and str(row.get("date") or "").startswith(month))
             monthly.append({"month": month, "movements": len(month_movements),
                 "kilometers": sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in month_movements),

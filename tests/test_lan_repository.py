@@ -90,3 +90,38 @@ def test_repository_reads_all_pages():
     assert rows[0]["id"] == 0
     assert rows[-1]["id"] == 1000
     assert [call[3] for call in api.calls] == [0, 500, 1000]
+
+
+def test_repository_adapts_vehicle_and_driver_rows_for_legacy_treeviews():
+    api = FakeApi()
+    api.rows["vehicles"] = [
+        {"id": 9, "plate": "ΖΖΖ-999", "brand": None, "vtype": "Φορτηγό", "purpose": None},
+        {"id": 4, "plate": "ABC-123", "brand": "Ford", "vtype": "Van", "purpose": "Μεταφορές"},
+    ]
+    api.rows["drivers"] = [
+        {"id": 8, "name": "Νίκος", "surname": "Παπαδόπουλος", "notes": None},
+        {"id": 7, "name": "Αλέξης", "surname": "Άλφα", "notes": "Μόνιμος"},
+    ]
+    repo = LanFleetRepository(api)
+
+    assert repo.vehicle_tree_rows() == [
+        ("ABC-123", "Ford", "Van", "Μεταφορές"),
+        ("ΖΖΖ-999", "", "Φορτηγό", ""),
+    ]
+    assert repo.vehicle_tree_rows("abc") == [
+        ("ABC-123", "Ford", "Van", "Μεταφορές")
+    ]
+    assert repo.driver_tree_rows() == [
+        ("Αλέξης", "Άλφα", "Μόνιμος"),
+        ("Νίκος", "Παπαδόπουλος", ""),
+    ]
+    assert repo.driver_tree_rows("ΠΑΠΑΔΟΠΟΥΛΟΣ") == [
+        ("Νίκος", "Παπαδόπουλος", "")
+    ]
+
+
+def test_repository_fetches_vehicle_and_driver_details_for_selection():
+    repo = LanFleetRepository(FakeApi())
+    assert repo.vehicle_by_plate("abc-123")["id"] == 4
+    assert repo.driver_by_name("ΝΙΚΟΣ", "ΠΑΠΑΔΟΠΟΥΛΟΣ")["id"] == 8
+    assert repo.vehicle_by_plate("missing") is None

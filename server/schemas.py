@@ -263,3 +263,42 @@ class FuelTransactionCreate(StrictModel):
 class PumpReadingUpdate(StrictModel):
     new_reading: float = Field(ge=0)
     notes: str | None = Field(default=None, max_length=2000)
+
+class AdminUserCreate(StrictModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=12, max_length=256)
+    role: str = "operator"
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("username cannot be blank")
+        return value
+
+    @field_validator("role")
+    @classmethod
+    def valid_role(cls, value: str) -> str:
+        if value not in {"admin", "operator", "viewer"}:
+            raise ValueError("role must be admin, operator or viewer")
+        return value
+
+
+class AdminUserUpdate(StrictModel):
+    password: str | None = Field(default=None, min_length=12, max_length=256)
+    role: str | None = None
+    active: bool | None = None
+
+    @field_validator("role")
+    @classmethod
+    def valid_optional_role(cls, value: str | None) -> str | None:
+        if value is not None and value not in {"admin", "operator", "viewer"}:
+            raise ValueError("role must be admin, operator or viewer")
+        return value
+
+    @model_validator(mode="after")
+    def require_change(self):
+        if self.password is None and self.role is None and self.active is None:
+            raise ValueError("At least one user field must be changed")
+        return self

@@ -3886,30 +3886,7 @@ class FleetManagerImproved(ValidationMixin):
         month_str = f"{year}-{month:02d}"
         
         if self.lan_repository:
-            vehicles = self.lan_repository.vehicles()
-            movements = self.lan_repository.movements()
-            fuels = self.lan_repository.fuel_entries()
-            movements_data = {}
-            fuel_data = {}
-            for vehicle in vehicles:
-                plate = vehicle.get("plate", "")
-                related_movements = [
-                    row for row in movements
-                    if row.get("vehicle_id") == vehicle.get("id")
-                    and str(row.get("date") or "").startswith(month_str)
-                    and row.get("end_km") is not None
-                ]
-                km_values = [row.get("start_km") for row in related_movements if row.get("start_km") is not None]
-                km_ends = [row.get("end_km") if row.get("end_km") is not None else row.get("start_km") for row in related_movements]
-                total_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in related_movements)
-                movements_data[plate] = (plate, vehicle.get("brand"), vehicle.get("vtype"),
-                    len(related_movements), total_km, min(km_values) if km_values else 0,
-                    max(km_ends) if km_ends else 0)
-                related_fuel = [row for row in fuels if row.get("vehicle_id") == vehicle.get("id")
-                                and str(row.get("date") or "").startswith(month_str)]
-                liters = [float(row.get("liters") or 0) for row in related_fuel]
-                fuel_data[plate] = (plate, sum(liters), len(liters),
-                                    sum(liters) / len(liters) if liters else 0)
+            return self.lan_repository.monthly_vehicle_report(month, year)
         else:
             # Get movements data for the month
             movements_query = """

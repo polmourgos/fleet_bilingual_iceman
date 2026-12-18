@@ -243,3 +243,19 @@ class PurposeUpdate(StrictModel):
 class SettingUpdate(StrictModel):
     setting_value: str = Field(max_length=2000)
     notes: str | None = Field(default=None, max_length=1000)
+
+
+class FuelTransactionCreate(StrictModel):
+    vehicle_id: int = Field(gt=0)
+    driver_id: int = Field(gt=0)
+    date: str
+    liters: float = Field(gt=0)
+    mileage: int | None = Field(default=None, ge=0)
+    cost: float = Field(default=0, ge=0)
+    pump_reading: float | None = Field(default=None, ge=0)
+    allow_insufficient_tank: bool = False
+
+    @field_validator("date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        return _validate_iso_date(value)

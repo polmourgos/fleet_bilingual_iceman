@@ -4467,77 +4467,56 @@ class FleetManagerImproved(ValidationMixin):
         ).pack(side="right", padx=5)
 
     def _load_movements(self):
-        """Load movements with improved filtering and performance"""
+        """Load active and today's completed movements from the selected repository."""
         try:
-            # Clear trees
             for item in self.tree_active.get_children():
                 self.tree_active.delete(item)
             for item in self.tree_completed.get_children():
                 self.tree_completed.delete(item)
-            
-            # Get search terms
             active_search = self.active_search_var.get().lower() if hasattr(self, 'active_search_var') else ""
             completed_search = self.completed_search_var.get().lower() if hasattr(self, 'completed_search_var') else ""
-            
-            # Load active movements (not returned)
-            self.db.cursor.execute("""
-                SELECT m.id, COALESCE(m.movement_number, 0), m.date, 
-                       d.name || ' ' || d.surname as driver, v.plate, 
-                       m.start_km, m.route, m.purpose
-                FROM movements m
-                JOIN drivers d ON m.driver_id = d.id
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE m.end_km IS NULL
-                ORDER BY m.date DESC, m.id DESC
-            """)
-            
-            for row in self.db.cursor.fetchall():
-                # Apply search filter
-                if active_search:
-                    searchable_text = f"{row[2]} {row[3]} {row[4]} {row[6]} {row[7]}".lower()
-                    if active_search not in searchable_text:
-                        continue
-                
-                mov_num_display = f"{row[1]:04d}" if row[1] > 0 else "---"
-                display_values = (mov_num_display,) + row[2:]
-                self.tree_active.insert("", "end", values=display_values, tags=(row[0],))
-            
-            # Load completed movements (today only)
-            today = datetime.now().strftime("%Y-%m-%d")
-            self.db.cursor.execute("""
-                SELECT m.id, COALESCE(m.movement_number, 0), m.date, 
-                       d.name || ' ' || d.surname as driver, v.plate, 
-                       m.start_km, m.end_km, m.route, m.purpose,
-                       (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)) as total_km
-                FROM movements m
-                JOIN drivers d ON m.driver_id = d.id
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE m.end_km IS NOT NULL AND m.date = ?
-                ORDER BY m.id DESC
-            """, (today,))
-            
-            for row in self.db.cursor.fetchall():
-                # row: id, mov_num, date, driver, plate, start_km, end_km, route, purpose, total_km
-                if completed_search:
-                    searchable_text = f"{row[2]} {row[3]} {row[4]} {row[7]} {row[8]}".lower()
-                    if completed_search not in searchable_text:
-                        continue
-
-                mov_num_display = f"{row[1]:04d}" if row[1] > 0 else "---"
-                start_km = row[5]
-                end_km = row[6]
-                route = row[7] or ""
-                total_km = row[9]
-                # show total clearly; keep purpose out of the main table per UI request
-                display_values = (mov_num_display, row[2], row[3], row[4], start_km, end_km, route, total_km)
-                self.tree_completed.insert("", "end", values=display_values, tags=(row[0],))
-            
+            if self.lan_repository:
+                today = datetime.now().strftime("%Y-%m-%d")
+                active_rows, completed_rows = self.lan_repository.movement_rows(today)
+            else:
+                self.db.cursor.execute("""
+                    SELECT m.id, COALESCE(m.movement_number, 0), m.date,
+                           d.name || ' ' || d.surname, v.plate, m.start_km, m.route, m.purpose
+                    FROM movements m JOIN drivers d ON m.driver_id = d.id
+                    JOIN vehicles v ON m.vehicle_id = v.id
+                    WHERE m.end_km IS NULL ORDER BY m.date DESC, m.id DESC
+                """)
+                active_rows = self.db.cursor.fetchall()
+                today = datetime.now().strftime("%Y-%m-%d")
+                self.db.cursor.execute("""
+                    SELECT m.id, COALESCE(m.movement_number, 0), m.date,
+                           d.name || ' ' || d.surname, v.plate, m.start_km, m.end_km,
+                           m.route, m.purpose,
+                           (COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0))
+                    FROM movements m JOIN drivers d ON m.driver_id = d.id
+                    JOIN vehicles v ON m.vehicle_id = v.id
+                    WHERE m.end_km IS NOT NULL AND m.date = ? ORDER BY m.id DESC
+                """, (today,))
+                completed_rows = self.db.cursor.fetchall()
+            for row in active_rows:
+                searchable = f"{row[2]} {row[3]} {row[4]} {row[6]} {row[7]}".lower()
+                if active_search and active_search not in searchable:
+                    continue
+                number = row[1] or 0
+                display = (f"{number:04d}" if number > 0 else "---",) + tuple(row[2:])
+                self.tree_active.insert("", "end", values=display, tags=(str(row[0]),))
+            for row in completed_rows:
+                searchable = f"{row[2]} {row[3]} {row[4]} {row[7]} {row[8]}".lower()
+                if completed_search and completed_search not in searchable:
+                    continue
+                number = row[1] or 0
+                display = (f"{number:04d}" if number > 0 else "---",
+                           row[2], row[3], row[4], row[5], row[6], row[7] or "", row[9])
+                self.tree_completed.insert("", "end", values=display, tags=(str(row[0]),))
             self.status_bar.set_status("Κινήσεις ενημερώθηκαν")
-            
         except Exception as e:
             logging.error(f"Error loading movements: {e}")
             messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα κατά τη φόρτωση κινήσεων: {str(e)}")
-    
     # Utility methods
     def _get_driver_id(self, driver_name):
         """Get driver ID from name"""

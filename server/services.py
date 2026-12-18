@@ -5,6 +5,11 @@ from .movement_numbers import next_movement_number
 VEHICLE_FIELDS = {"plate", "brand", "vtype", "purpose", "photo_path"}
 DRIVER_FIELDS = {"name", "surname", "notes"}
 MOVEMENT_FIELDS = {"vehicle_id", "driver_id", "date", "start_km", "end_km", "route", "purpose"}
+TANK_CAPACITY_LITERS = 10000
+
+
+class TankCapacityExceeded(ValueError):
+    """Raised when a tank refill or edit would exceed physical tank capacity."""
 
 
 def _bump_version(conn):
@@ -174,6 +179,10 @@ def create_extra_record(table: str, values: dict):
     with connect() as conn:
         if table == "tank":
             conn.execute("LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE")
+            if values.get("type") == "fill":
+                balance = conn.execute("SELECT COALESCE(SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END), 0) AS balance FROM tank").fetchone()
+                if float(balance["balance"] or 0) + float(values["liters"]) > TANK_CAPACITY_LITERS:
+                    raise TankCapacityExceeded("Tank capacity of 10000 litres would be exceeded")
         row = conn.execute(
             f'INSERT INTO "{table}" ({columns}) VALUES ({placeholders}) RETURNING *',
             tuple(values[key] for key in fields),
@@ -189,6 +198,14 @@ def update_extra_record(table: str, record_id: int, values: dict):
     with connect() as conn:
         if table == "tank":
             conn.execute("LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE")
+            current = conn.execute("SELECT * FROM tank WHERE id = %s FOR UPDATE", (record_id,)).fetchone()
+            if current is None: return None
+            if "type" in values or "liters" in values:
+                balance = conn.execute("SELECT COALESCE(SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END), 0) AS balance FROM tank WHERE id <> %s", (record_id,)).fetchone()
+                new_type = values.get("type", current["type"])
+                new_liters = values.get("liters", current["liters"])
+                if new_type == "fill" and float(balance["balance"] or 0) + float(new_liters) > TANK_CAPACITY_LITERS:
+                    raise TankCapacityExceeded("Tank capacity of 10000 litres would be exceeded")
         if not fields:
             return conn.execute(
                 f'SELECT * FROM "{table}" WHERE id = %s', (record_id,)

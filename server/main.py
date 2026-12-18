@@ -6,7 +6,7 @@ from psycopg import IntegrityError
 from .db import connect
 from .security import create_access_token, decode_access_token, verify_password
 from . import services
-from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, FuelTransactionCreate, TankCreate, TankUpdate, PumpCreate, PurposeCreate, PurposeUpdate, SettingUpdate)
+from .schemas import (VehicleCreate, VehicleUpdate, DriverCreate, DriverUpdate, MovementCreate, MovementUpdate, FuelCreate, FuelUpdate, FuelTransactionCreate, TankCreate, TankUpdate, PumpCreate, PumpReadingUpdate, PurposeCreate, PurposeUpdate, SettingUpdate)
 
 app = FastAPI(title="Fleet Manager LAN API", version="0.3.0")
 bearer = HTTPBearer(auto_error=False)
@@ -270,6 +270,19 @@ def create_tank(payload: TankCreate, user=Depends(require_roles(*WRITE_ROLES))):
 def update_tank(record_id: int, payload: TankUpdate, user=Depends(require_roles(*WRITE_ROLES))):
     return _extra_update("tank", record_id, payload)
 
+
+
+
+@app.post("/api/v1/pump/reading")
+def update_shared_pump_reading(payload: PumpReadingUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+    result, error = services.update_pump_reading(payload.new_reading, payload.notes)
+    if error == "pump_setting_missing":
+        raise HTTPException(status_code=409, detail="Pump current reading setting is missing")
+    if error == "pump_reading_lower":
+        raise HTTPException(status_code=409, detail="New pump reading is lower than the current shared reading")
+    if error == "no_change":
+        raise HTTPException(status_code=409, detail="Pump reading has not changed")
+    return result
 
 @app.get("/api/v1/pump")
 def list_pump(limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0), user=Depends(require_roles(*READ_ROLES))):

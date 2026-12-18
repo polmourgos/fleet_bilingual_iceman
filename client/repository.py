@@ -194,6 +194,34 @@ class LanFleetRepository:
     def update_driver(self, record_id, **values):
         return self.api.update_record("drivers", record_id, values)
 
+    def movements(self):
+        return self._all_records("movements")
+
+    def movement_rows(self, today):
+        """Adapt shared records to the active and completed movement Treeviews."""
+        vehicles = {row["id"]: row for row in self.vehicles()}
+        drivers = {row["id"]: row for row in self.drivers()}
+        active, completed = [], []
+        for row in self.movements():
+            vehicle = vehicles.get(row.get("vehicle_id"))
+            driver = drivers.get(row.get("driver_id"))
+            if vehicle is None or driver is None:
+                raise ValueError(f"Movement {row.get('id')} has a missing vehicle or driver")
+            number = row.get("movement_number") or 0
+            driver_name = f"{driver.get('name', '')} {driver.get('surname', '')}".strip()
+            if row.get("end_km") is None:
+                active.append((row["id"], number, row.get("date", ""), driver_name,
+                    vehicle.get("plate", ""), row.get("start_km", 0),
+                    row.get("route") or "", row.get("purpose") or ""))
+            elif row.get("date") == today:
+                completed.append((row["id"], number, row.get("date", ""), driver_name,
+                    vehicle.get("plate", ""), row.get("start_km", 0), row.get("end_km"),
+                    row.get("route") or "", row.get("purpose") or "",
+                    (row.get("end_km") or 0) - (row.get("start_km") or 0)))
+        active.sort(key=lambda item: (str(item[2]), item[0]), reverse=True)
+        completed.sort(key=lambda item: item[0], reverse=True)
+        return active, completed
+
     def create_movement(self, vehicle_id, driver_id, date, start_km, route=None, purpose=None):
         return self.api.create_record("movements", {
             "vehicle_id": vehicle_id, "driver_id": driver_id, "date": date,

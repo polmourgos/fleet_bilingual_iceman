@@ -4867,11 +4867,19 @@ Database: SQLite3
                 messagebox.showerror(tr("general_error_title", self.language), tr("movement_return_validation", self.language))
                 return
             try:
-                self.db.cursor.execute(
-                    "UPDATE movements SET end_km=? WHERE movement_number=?",
-                    (int(end_km), movement_num)
-                )
-                self.db.conn.commit()
+                if self.lan_repository:
+                    if self.permissions:
+                        self.permissions.require_write()
+                    tags = self.tree_active.item(item, "tags")
+                    if not tags:
+                        raise RuntimeError("Δεν βρέθηκε το αναγνωριστικό της κίνησης")
+                    self.lan_repository.close_movement(int(tags[0]), int(end_km))
+                else:
+                    self.db.cursor.execute(
+                        "UPDATE movements SET end_km=? WHERE movement_number=?",
+                        (int(end_km), movement_num)
+                    )
+                    self.db.conn.commit()
                 top.destroy()
                 self._load_movements()
                 self.status_bar.set_status(f"Η κίνηση {movement_num} έκλεισε επιτυχώς.")

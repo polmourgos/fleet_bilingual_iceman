@@ -259,3 +259,7 @@ class FuelTransactionCreate(StrictModel):
     @classmethod
     def validate_date(cls, value: str) -> str:
         return _validate_iso_date(value)
+
+class PumpReadingUpdate(StrictModel):
+    new_reading: float = Field(ge=0)
+    notes: str | None = Field(default=None, max_length=2000)

@@ -332,5 +332,5 @@ def list_settings(limit: int = Query(default=200, ge=1, le=500), offset: int = Q
 
 
 @app.patch("/api/v1/settings/{record_id}")
-def update_setting(record_id: int, payload: SettingUpdate, user=Depends(require_roles(*WRITE_ROLES))):
+def update_setting(record_id: int, payload: SettingUpdate, user=Depends(require_roles("admin"))):
     return _extra_update("system_settings", record_id, payload)

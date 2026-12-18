@@ -44,3 +44,17 @@ def test_sync_monitor_rejects_too_fast_polling():
     import pytest
     with pytest.raises(ValueError):
         SyncMonitor(FakeRoot(), FakeApi(), lambda *_: None, interval_ms=500)
+
+
+def test_sync_monitor_stops_after_unauthorized_session_error():
+    from client.api_client import ApiError
+    root = FakeRoot()
+    errors = []
+    api = FakeApi()
+    monitor = SyncMonitor(root, api, lambda *_: None, interval_ms=4000, on_error=errors.append)
+    monitor.start()
+    api.error = ApiError(401, "Invalid or expired token")
+    root.run_next()
+    assert not monitor.running
+    assert len(errors) == 1
+    assert root.pending == {}

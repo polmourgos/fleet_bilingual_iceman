@@ -16,12 +16,12 @@ def _bump_version(conn):
         raise RuntimeError("data_version metadata is missing; initialize the server database first")
 
 
-def list_records(table: str, limit: int = 200):
+def list_records(table: str, limit: int = 200, offset: int = 0):
     if table not in {"vehicles", "drivers", "movements"}:
         raise ValueError("Unsupported table")
     order = {"vehicles": "plate", "drivers": "surname, name", "movements": "movement_number DESC"}[table]
     with connect() as conn:
-        return conn.execute(f"SELECT * FROM {table} ORDER BY {order} LIMIT %s", (limit,)).fetchall()
+        return conn.execute(f"SELECT * FROM {table} ORDER BY {order} LIMIT %s OFFSET %s", (limit, offset)).fetchall()
 
 
 def get_record(table: str, record_id: int):
@@ -145,7 +145,7 @@ EXTRA_ORDER = {
 }
 
 
-def list_extra_records(table: str, limit: int = 200):
+def list_extra_records(table: str, limit: int = 200, offset: int = 0):
     if table not in EXTRA_FIELDS:
         raise ValueError("Unsupported table")
     with connect() as conn:

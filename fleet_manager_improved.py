@@ -1076,8 +1076,11 @@ class FleetManagerImproved(ValidationMixin):
         tk.Label(form_container, text=tr("purpose_label", self.language), font=FONT_NORMAL,
                  bg=THEMES[self.current_theme]["frame_bg"],
                  fg=THEMES[self.current_theme]["fg"]).grid(row=3, column=0, sticky="w", padx=5, pady=5)
-        # Get purposes from database
-        self.vehicle_purpose_options = self.db.get_purpose_names(active_only=True)
+        # Purpose choices come from the shared repository in LAN mode.
+        self.vehicle_purpose_options = (
+            [row.get("name", "") for row in self.lan_repository.purposes(active_only=True)]
+            if self.lan_repository else self.db.get_purpose_names(active_only=True)
+        )
         self.ent_vpurpose = SearchableCombobox(
             form_container,
             values=self.vehicle_purpose_options,
@@ -5009,7 +5012,14 @@ class FleetManagerImproved(ValidationMixin):
     
     # System methods
     def _backup_database(self):
-        """Create database backup"""
+        """Create a local backup; shared LAN backup is an administrator/server task."""
+        if self.lan_repository:
+            messagebox.showinfo(
+                tr("menu_backup", self.language),
+                "Η δημιουργία αντιγράφου της κεντρικής βάσης γίνεται από τον διαχειριστή του server. "
+                "Δεν δημιουργείται τοπικό αντίγραφο SQLite σε λειτουργία LAN."
+            )
+            return
         try:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             backup_filename = f"fleet_backup_{timestamp}.db"

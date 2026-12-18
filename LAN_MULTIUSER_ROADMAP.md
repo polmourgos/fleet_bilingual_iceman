@@ -42,3 +42,10 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Vehicle photo files stay on each workstation. LAN mode stores no workstation filesystem path in PostgreSQL; a local images/vehicle_photos.json index maps each workstation's own photo files by vehicle plate.
 - The LAN startup gate remains closed. Other tabs, reports, analytics, fuel/tank/pump operations and the full session/login lifecycle still contain direct SQLite dependencies and must be migrated and tested before LAN mode can be enabled.
 - These branches are preparatory integration code; they do not mean the desktop app can currently run in LAN mode.
+
+
+## Movement repository adapter
+- Added a repository method that joins movement records to vehicle and driver records using server IDs and prepares active and same-day completed rows for the existing movement lists.
+- The adapter fails visibly if a movement references a missing vehicle or driver rather than silently hiding inconsistent data.
+- Repository tests cover active/completed row mapping and missing references.
+- The existing Tkinter movement screen is not yet fully switched to this adapter; keep LAN startup blocked until the GUI integration and tests are completed.

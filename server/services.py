@@ -126,3 +126,76 @@ def update_movement(record_id: int, values: dict):
         ).fetchone()
         _bump_version(conn)
         return row, None
+
+
+# Additional domain tables. Identifiers are fixed here and never accepted from clients.
+EXTRA_FIELDS = {
+    "fuel": {"vehicle_id", "driver_id", "date", "liters", "mileage", "cost"},
+    "tank": {"date", "liters", "type", "notes"},
+    "pump": {"date", "reading", "liters_dispensed", "vehicle_plate", "driver_name", "notes"},
+    "purposes": {"name", "description", "category", "active"},
+    "system_settings": {"setting_value", "notes"},
+}
+EXTRA_ORDER = {
+    "fuel": "date DESC, id DESC",
+    "tank": "date DESC, id DESC",
+    "pump": "date DESC, id DESC",
+    "purposes": "name",
+    "system_settings": "setting_name",
+}
+
+
+def list_extra_records(table: str, limit: int = 200):
+    if table not in EXTRA_FIELDS:
+        raise ValueError("Unsupported table")
+    with connect() as conn:
+        return conn.execute(
+            f'SELECT * FROM "{table}" ORDER BY {EXTRA_ORDER[table]} LIMIT %s', (limit,)
+        ).fetchall()
+
+
+def get_extra_record(table: str, record_id: int):
+    if table not in EXTRA_FIELDS:
+        raise ValueError("Unsupported table")
+    with connect() as conn:
+        return conn.execute(
+            f'SELECT * FROM "{table}" WHERE id = %s', (record_id,)
+        ).fetchone()
+
+
+def create_extra_record(table: str, values: dict):
+    if table not in EXTRA_FIELDS:
+        raise ValueError("Unsupported table")
+    fields = [key for key in values if key in EXTRA_FIELDS[table]]
+    if not fields:
+        raise ValueError("No fields supplied")
+    columns = ", ".join(f'"{key}"' for key in fields)
+    placeholders = ", ".join(["%s"] * len(fields))
+    with connect() as conn:
+        row = conn.execute(
+            f'INSERT INTO "{table}" ({columns}) VALUES ({placeholders}) RETURNING *',
+            tuple(values[key] for key in fields),
+        ).fetchone()
+        _bump_version(conn)
+        return row
+
+
+def update_extra_record(table: str, record_id: int, values: dict):
+    if table not in EXTRA_FIELDS:
+        raise ValueError("Unsupported table")
+    fields = [key for key in values if key in EXTRA_FIELDS[table]]
+    with connect() as conn:
+        if not fields:
+            return conn.execute(
+                f'SELECT * FROM "{table}" WHERE id = %s', (record_id,)
+            ).fetchone()
+        assignments = [f'"{key}" = %s' for key in fields]
+        if table != "system_settings":
+            assignments.append("updated_at = CURRENT_TIMESTAMP")
+        row = conn.execute(
+            f'UPDATE "{table}" SET {", ".join(assignments)} WHERE id = %s RETURNING *',
+            tuple([values[key] for key in fields] + [record_id]),
+        ).fetchone()
+        if row is not None:
+            _bump_version(conn)
+        return row

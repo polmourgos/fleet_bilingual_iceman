@@ -3010,8 +3010,16 @@ class FleetManagerImproved(ValidationMixin):
                 liters_dispensed = new_reading - current_reading
                 
                 if liters_dispensed > 0:
-                    # Update pump reading
-                    if self.db.update_pump_reading(new_reading, liters_dispensed, notes=notes):
+                    # LAN clients update the central counter through a locked API transaction.
+                    if self.lan_repository:
+                        if self.permissions:
+                            self.permissions.require_write()
+                        result = self.lan_repository.update_pump_reading(new_reading, notes)
+                        liters_dispensed = result["liters_dispensed"]
+                        updated = True
+                    else:
+                        updated = self.db.update_pump_reading(new_reading, liters_dispensed, notes=notes)
+                    if updated:
                         self._update_pump_display()
                         messagebox.showinfo(tr("success_message_title", self.language), 
                                           f"Ο μετρητής ενημερώθηκε!\nΔιανομή: {liters_dispensed:,.1f}L")

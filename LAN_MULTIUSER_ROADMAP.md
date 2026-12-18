@@ -111,3 +111,11 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 ## Server-side settings permission correction
 - Central system settings remain readable by authenticated roles, but updates now require the `admin` role specifically; `operator` can no longer modify server-wide settings.
 - Added focused tests for the server role dependency: admin-only access, rejection of operator/viewer, and continued operator access to ordinary record writes.
+
+## Reusable desktop connection/login dialog (preparation)
+- Added `client/login_dialog.py`, a standalone Tkinter dialog with local SQLite and central LAN choices.
+- LAN selection requires a server origin, username and password; it checks server availability and authenticates through the existing API client.
+- Passwords are cleared from the dialog after success or cancellation; the connection profile stores only the mode and server URL.
+- A failed LAN connection is shown as an error and never falls back to local SQLite.
+- Added unit tests for local selection, successful LAN authentication, failed-server behavior and invalid modes.
+- This is a reusable UI component, not yet wired into application startup. The existing LAN startup safety gate remains closed until the remaining GUI screens and session lifecycle are migrated and verified.

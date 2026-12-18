@@ -266,3 +266,15 @@ def test_repository_requires_shared_pump_setting():
     import pytest
     with pytest.raises(ValueError, match="δεν έχει ρυθμιστεί"):
         LanFleetRepository(FakeApi()).current_pump_reading()
+
+def test_repository_creates_and_updates_purposes_in_shared_api():
+    api = FakeApi()
+    repo = LanFleetRepository(api)
+    created = repo.create_purpose("Συντήρηση", "Εργασίες", "maintenance")
+    updated = repo.update_purpose(99, active=0)
+    assert created["name"] == "Συντήρηση"
+    assert updated["active"] == 0
+    assert api.calls == [
+        ("create", "purposes", {"name": "Συντήρηση", "description": "Εργασίες", "category": "maintenance"}),
+        ("update", "purposes", 99, {"active": 0}),
+    ]

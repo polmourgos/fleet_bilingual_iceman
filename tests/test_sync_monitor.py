@@ -1,0 +1,46 @@
+from client.sync import SyncMonitor
+
+
+class FakeRoot:
+    def __init__(self):
+        self.callbacks = {}
+        self.next_id = 1
+    def after(self, delay, callback):
+        key = self.next_id
+        self.next_id += 1
+        self.callbacks[key] = callback
+        return key
+    def after_cancel(self, key):
+        self.callbacks.pop(key, None)
+    def run_next(self):
+        key, callback = next(iter(self.callbacks.items()))
+        self.callbacks.pop(key)
+        callback()
+
+
+class FakeApi:
+    def __init__(self):
+        self.version = 1
+    def sync_version(self):
+        return self.version
+
+
+def test_sync_monitor_notifies_only_when_version_changes():
+    root = FakeRoot()
+    api = FakeApi()
+    changes = []
+    monitor = SyncMonitor(root, api, lambda old, new: changes.append((old, new)))
+    monitor.start()
+    root.run_next()
+    assert changes == []
+    api.version = 2
+    root.run_next()
+    assert changes == [(1, 2)]
+    monitor.stop()
+    assert not root.callbacks
+
+
+def test_sync_monitor_rejects_too_fast_polling():
+    import pytest
+    with pytest.raises(ValueError):
+        SyncMonitor(FakeRoot(), FakeApi(), lambda *_: None, interval_ms=500)

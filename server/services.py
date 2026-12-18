@@ -190,7 +190,7 @@ def update_extra_record(table: str, record_id: int, values: dict):
                 f'SELECT * FROM "{table}" WHERE id = %s', (record_id,)
             ).fetchone()
         assignments = [f'"{key}" = %s' for key in fields]
-        if table != "system_settings":
+        if table in {"purposes", "system_settings"}:
             assignments.append("updated_at = CURRENT_TIMESTAMP")
         row = conn.execute(
             f'UPDATE "{table}" SET {", ".join(assignments)} WHERE id = %s RETURNING *',

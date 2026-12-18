@@ -2929,7 +2929,7 @@ class FleetManagerImproved(ValidationMixin):
     def _get_current_pump_reading(self):
         """Get current pump reading and populate field"""
         try:
-            current_reading = self.db.get_pump_reading()
+            current_reading = self.lan_repository.current_pump_reading() if self.lan_repository else self.db.get_pump_reading()
             self.fuel_pump_reading_var.set(str(current_reading))
         except Exception as e:
             logging.error(f"Error getting pump reading: {e}")
@@ -2959,7 +2959,7 @@ class FleetManagerImproved(ValidationMixin):
         
         # Current reading info
         try:
-            current_reading = self.db.get_pump_reading()
+            current_reading = self.lan_repository.current_pump_reading() if self.lan_repository else self.db.get_pump_reading()
             info_text = f"🔵 Τρέχουσα Μέτρηση: {current_reading:,.0f} λίτρα"
             info_label = tk.Label(main_frame, text=info_text, font=FONT_NORMAL,
                                  fg=THEMES[self.current_theme]["fg"],
@@ -3084,16 +3084,26 @@ class FleetManagerImproved(ValidationMixin):
         
         # Load data
         try:
-            history = self.db.get_pump_history()
-            for row in history:
-                tree.insert("", "end", values=(
-                    row[0],  # date
-                    f"{row[1]:,.0f}",  # reading
-                    f"{row[2]:.1f}L",  # liters_dispensed
-                    row[3] or "",  # vehicle_plate
-                    row[4] or "",  # driver_name
-                    row[5] or ""  # notes
-                ))
+            if self.lan_repository:
+                history = self.lan_repository.pump_entries()
+                history.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                history = history[:50]
+                for row in history:
+                    tree.insert("", "end", values=(
+                        row.get("date", ""),
+                        f"{(row.get('reading') or 0):,.0f}",
+                        f"{(row.get('liters_dispensed') or 0):.1f}L",
+                        row.get("vehicle_plate") or "",
+                        row.get("driver_name") or "",
+                        row.get("notes") or ""
+                    ))
+            else:
+                history = self.db.get_pump_history()
+                for row in history:
+                    tree.insert("", "end", values=(
+                        row[0], row[1] and f"{row[1]:,.0f}" or "0",
+                        f"{row[2]:.1f}L", row[3] or "", row[4] or "", row[5] or ""
+                    ))
         except Exception as e:
             logging.error(f"Error loading pump history: {e}")
         
@@ -3111,7 +3121,7 @@ class FleetManagerImproved(ValidationMixin):
     def _update_pump_display(self):
         """Update pump reading display"""
         try:
-            current_reading = self.db.get_pump_reading()
+            current_reading = self.lan_repository.current_pump_reading() if self.lan_repository else self.db.get_pump_reading()
             self.pump_reading_label.config(
                 text=f"📊 Τρέχουσα Μέτρηση: {current_reading:,.0f} λίτρα"
             )
@@ -3125,15 +3135,36 @@ class FleetManagerImproved(ValidationMixin):
             self.tree_fuel.delete(item)
         
         try:
-            self.db.cursor.execute("""
-                SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
-                FROM fuel f
-                JOIN drivers d ON f.driver_id = d.id
-                JOIN vehicles v ON f.vehicle_id = v.id
-                ORDER BY f.date DESC, f.id DESC
-            """)
-            
-            for row in self.db.cursor.fetchall():
+            if self.lan_repository:
+                vehicles = {row["id"]: row for row in self.lan_repository.vehicles()}
+                drivers = {row["id"]: row for row in self.lan_repository.drivers()}
+                fuel_rows = self.lan_repository.fuel_entries()
+                fuel_rows.sort(key=lambda row: (str(row.get("date") or ""), row.get("id") or 0), reverse=True)
+                rows = []
+                for item in fuel_rows:
+                    vehicle_row = vehicles.get(item.get("vehicle_id"))
+                    driver_row = drivers.get(item.get("driver_id"))
+                    if vehicle_row is None or driver_row is None:
+                        raise ValueError(f"Fuel record {item.get('id')} has a missing vehicle or driver")
+                    rows.append((
+                        item.get("date", ""),
+                        f"{driver_row.get('name', '')} {driver_row.get('surname', '')}".strip(),
+                        vehicle_row.get("plate", ""),
+                        item.get("liters") or 0,
+                        item.get("mileage"),
+                        item.get("cost") or 0,
+                    ))
+            else:
+                self.db.cursor.execute("""
+                    SELECT f.date, d.name || ' ' || d.surname, v.plate, f.liters, f.mileage, f.cost
+                    FROM fuel f
+                    JOIN drivers d ON f.driver_id = d.id
+                    JOIN vehicles v ON f.vehicle_id = v.id
+                    ORDER BY f.date DESC, f.id DESC
+                """)
+                rows = self.db.cursor.fetchall()
+
+            for row in rows:
                 # Format the display values
                 display_row = (
                     row[0],  # date
@@ -3158,15 +3189,20 @@ class FleetManagerImproved(ValidationMixin):
         """Load drivers and vehicles into fuel comboboxes"""
         try:
             # Load drivers
-            self.db.cursor.execute("SELECT name, surname FROM drivers ORDER BY name, surname")
-            drivers = [f"{row[0]} {row[1]}" for row in self.db.cursor.fetchall()]
+            if self.lan_repository:
+                drivers = list(self.lan_repository.driver_choices())
+                vehicles = list(self.lan_repository.vehicle_choices())
+            else:
+                self.db.cursor.execute("SELECT name, surname FROM drivers ORDER BY name, surname")
+                drivers = [f"{row[0]} {row[1]}" for row in self.db.cursor.fetchall()]
             
             if hasattr(self, 'fuel_driver_combo'):
                 self.fuel_driver_combo.set_values(drivers)
             
             # Load vehicles  
-            self.db.cursor.execute("SELECT plate FROM vehicles ORDER BY plate")
-            vehicles = [row[0] for row in self.db.cursor.fetchall()]
+            if not self.lan_repository:
+                self.db.cursor.execute("SELECT plate FROM vehicles ORDER BY plate")
+                vehicles = [row[0] for row in self.db.cursor.fetchall()]
             
             if hasattr(self, 'fuel_vehicle_combo'):
                 self.fuel_vehicle_combo.set_values(vehicles)

@@ -3875,68 +3875,60 @@ class FleetManagerImproved(ValidationMixin):
             stats_content = f"ΣΤΑΤΙΣΤΙΚΑ ΣΤΟΙΧΕΙΑ - {current_month:02d}/{current_year}\n"
             stats_content += "=" * 50 + "\n\n"
             
-            # Total vehicles
-            self.db.cursor.execute("SELECT COUNT(*) FROM vehicles")
-            total_vehicles = self.db.cursor.fetchone()[0]
-            stats_content += f"Συνολικά Οχήματα: {total_vehicles}\n"
-            
-            # Total drivers
-            self.db.cursor.execute("SELECT COUNT(*) FROM drivers")
-            total_drivers = self.db.cursor.fetchone()[0]
-            stats_content += f"Συνολικοί Οδηγοί: {total_drivers}\n\n"
-            
-            # Current month movements
             month_str = f"{current_year}-{current_month:02d}"
-            self.db.cursor.execute("""
-                SELECT COUNT(*) FROM movements 
-                WHERE date LIKE ? AND end_km IS NOT NULL
-            """, (f"{month_str}%",))
-            month_movements = self.db.cursor.fetchone()[0]
+            if self.lan_repository:
+                vehicles = self.lan_repository.vehicles()
+                drivers = self.lan_repository.drivers()
+                movements = self.lan_repository.movements()
+                fuels = self.lan_repository.fuel_entries()
+                tank_rows = self.lan_repository.tank_entries()
+                month_completed = [row for row in movements if str(row.get("date") or "").startswith(month_str) and row.get("end_km") is not None]
+                month_movements = len(month_completed)
+                month_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in month_completed)
+                month_fuel = sum(row.get("liters") or 0 for row in fuels if str(row.get("date") or "").startswith(month_str))
+                active_movements = sum(1 for row in movements if row.get("end_km") is None)
+                tank_level = sum((row.get("liters") or 0) * (1 if row.get("type") == "fill" else -1) for row in tank_rows)
+                km_by_vehicle = {row.get("id"): 0 for row in vehicles}
+                for row in month_completed:
+                    if row.get("vehicle_id") not in km_by_vehicle:
+                        raise ValueError(f"Movement {row.get('id')} references a missing vehicle")
+                    km_by_vehicle[row.get("vehicle_id")] += (row.get("end_km") or 0) - (row.get("start_km") or 0)
+                top_vehicles = sorted(
+                    [(vehicle.get("plate", ""), km_by_vehicle[vehicle.get("id")]) for vehicle in vehicles],
+                    key=lambda item: item[1], reverse=True
+                )[:5]
+                total_vehicles, total_drivers = len(vehicles), len(drivers)
+            else:
+                self.db.cursor.execute("SELECT COUNT(*) FROM vehicles")
+                total_vehicles = self.db.cursor.fetchone()[0]
+                self.db.cursor.execute("SELECT COUNT(*) FROM drivers")
+                total_drivers = self.db.cursor.fetchone()[0]
+                self.db.cursor.execute("SELECT COUNT(*) FROM movements WHERE date LIKE ? AND end_km IS NOT NULL", (f"{month_str}%",))
+                month_movements = self.db.cursor.fetchone()[0]
+                self.db.cursor.execute("SELECT SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)) FROM movements WHERE date LIKE ? AND end_km IS NOT NULL", (f"{month_str}%",))
+                month_km = self.db.cursor.fetchone()[0] or 0
+                self.db.cursor.execute("SELECT SUM(liters) FROM fuel WHERE date LIKE ?", (f"{month_str}%",))
+                month_fuel = self.db.cursor.fetchone()[0] or 0
+                self.db.cursor.execute("SELECT COUNT(*) FROM movements WHERE end_km IS NULL")
+                active_movements = self.db.cursor.fetchone()[0]
+                self.db.cursor.execute("SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank")
+                tank_level = self.db.cursor.fetchone()[0] or 0
+                self.db.cursor.execute("""SELECT v.plate, SUM(COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0))
+                    FROM vehicles v LEFT JOIN movements m ON v.id = m.vehicle_id
+                    AND m.date LIKE ? AND m.end_km IS NOT NULL GROUP BY v.id, v.plate
+                    ORDER BY 2 DESC LIMIT 5""", (f"{month_str}%",))
+                top_vehicles = self.db.cursor.fetchall()
+            stats_content += f"Συνολικά Οχήματα: {total_vehicles}\n"
+            stats_content += f"Συνολικοί Οδηγοί: {total_drivers}\n\n"
             stats_content += f"Κινήσεις τρέχοντος μήνα: {month_movements}\n"
-            
-            # Current month kilometers
-            self.db.cursor.execute("""
-                SELECT SUM(COALESCE(end_km, 0) - COALESCE(start_km, 0)) 
-                FROM movements 
-                WHERE date LIKE ? AND end_km IS NOT NULL
-            """, (f"{month_str}%",))
-            month_km = self.db.cursor.fetchone()[0] or 0
             stats_content += f"Χιλιόμετρα τρέχοντος μήνα: {month_km:.1f} χλμ\n"
-            
-            # Current month fuel
-            self.db.cursor.execute("""
-                SELECT SUM(liters) FROM fuel 
-                WHERE date LIKE ?
-            """, (f"{month_str}%",))
-            month_fuel = self.db.cursor.fetchone()[0] or 0
             stats_content += f"Καύσιμα τρέχοντος μήνα: {month_fuel:.1f} L\n\n"
-            
-            # Active movements (not returned)
-            self.db.cursor.execute("SELECT COUNT(*) FROM movements WHERE end_km IS NULL")
-            active_movements = self.db.cursor.fetchone()[0]
             stats_content += f"Ενεργές κινήσεις (δεν έχουν επιστρέψει): {active_movements}\n"
-            
-            # Tank level
-            self.db.cursor.execute("SELECT SUM(CASE WHEN type = 'fill' THEN liters ELSE -liters END) FROM tank")
-            tank_level = self.db.cursor.fetchone()[0] or 0
             stats_content += f"Επίπεδο δεξαμενής: {tank_level:.1f} L\n\n"
-            
-            # Top 5 vehicles by distance this month
             stats_content += "ΤΟΠ 5 ΟΧΗΜΑΤΑ (ΧΙΛΙΟΜΕΤΡΑ ΜΗΝΑ):\n"
             stats_content += "-" * 30 + "\n"
-            
-            self.db.cursor.execute("""
-                SELECT v.plate, SUM(COALESCE(m.end_km, 0) - COALESCE(m.start_km, 0)) as total_km
-                FROM vehicles v
-                LEFT JOIN movements m ON v.id = m.vehicle_id 
-                    AND m.date LIKE ? AND m.end_km IS NOT NULL
-                GROUP BY v.id, v.plate
-                ORDER BY total_km DESC
-                LIMIT 5
-            """, (f"{month_str}%",))
-            
-            for i, (plate, km) in enumerate(self.db.cursor.fetchall(), 1):
-                stats_content += f"{i}. {plate}: {km:.1f} χλμ\n"
+            for i, (plate, km) in enumerate(top_vehicles, 1):
+                stats_content += f"{i}. {plate}: {km or 0:.1f} χλμ\n"
             
             self.stats_text.insert(tk.END, stats_content)
             

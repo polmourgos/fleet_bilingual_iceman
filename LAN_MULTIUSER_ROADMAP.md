@@ -127,3 +127,10 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Supports the existing roles `admin`, `operator` and `viewer`, account activation/deactivation and password reset.
 - Database table locking serializes role/activation changes; the API prevents removal of the last active administrator and prevents an administrator from demoting or deactivating their own account.
 - Added strict request validation tests and API-client methods. The Tkinter user-management screen and full database-backed endpoint tests remain to be completed.
+
+
+## Tkinter administrator user management screen (new)
+- Added a standalone modal dialog for administrators to list central users, create accounts, change roles, activate/deactivate accounts and reset passwords.
+- The dialog checks the local role helper before opening; the API independently enforces administrator authorization and its last-admin/self-lockout safeguards.
+- Passwords are entered as masked fields and sent only to the API; they are not saved in the desktop connection profile.
+- Added tests for PATCH payload validation. The dialog is not yet linked to the main application's startup/session lifecycle; LAN mode remains blocked until the remaining integration and end-to-end checks are complete.

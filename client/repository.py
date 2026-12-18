@@ -191,6 +191,7 @@ class LanFleetRepository:
         movements = [row for row in self.movements() if row.get("driver_id") == driver_id
                      and self._within_date_range(row.get("date"), start_date, end_date)]
         all_fuels = self.fuel_entries()
+        fuels = [row for row in all_fuels if row.get("driver_id") == driver_id
                  and self._within_date_range(row.get("date"), start_date, end_date)]
         completed = [row for row in movements if row.get("end_km") is not None]
         total_km = sum((row.get("end_km") or 0) - (row.get("start_km") or 0) for row in completed)

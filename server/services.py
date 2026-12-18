@@ -187,6 +187,8 @@ def update_extra_record(table: str, record_id: int, values: dict):
         raise ValueError("Unsupported table")
     fields = [key for key in values if key in EXTRA_FIELDS[table]]
     with connect() as conn:
+        if table == "tank":
+            conn.execute("LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE")
         if not fields:
             return conn.execute(
                 f'SELECT * FROM "{table}" WHERE id = %s', (record_id,)

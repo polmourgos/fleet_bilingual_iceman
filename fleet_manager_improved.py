@@ -4154,16 +4154,23 @@ class FleetManagerImproved(ValidationMixin):
                 ).show():
                     return
             
-            # Get movement number
-            movement_number = self.db.get_next_movement_number()
-            
-            # Insert movement
-            self.db.cursor.execute("""
-                INSERT INTO movements (movement_number, vehicle_id, driver_id, date, start_km, route, purpose)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (movement_number, vehicle_id, driver_id, date, km_value, route, purpose))
-            
-            self.db.conn.commit()
+            # Central server allocates a unique number for concurrent LAN clients.
+            if self.lan_repository:
+                if self.permissions:
+                    self.permissions.require_write()
+                created = self.lan_repository.create_movement(
+                    vehicle_id, driver_id, date, km_value, route, purpose
+                )
+                movement_number = created.get("movement_number")
+                if not movement_number:
+                    raise RuntimeError("Ο διακομιστής δεν επέστρεψε αριθμό κίνησης")
+            else:
+                movement_number = self.db.get_next_movement_number()
+                self.db.cursor.execute("""
+                    INSERT INTO movements (movement_number, vehicle_id, driver_id, date, start_km, route, purpose)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (movement_number, vehicle_id, driver_id, date, km_value, route, purpose))
+                self.db.conn.commit()
             
             # Clear form
             self._clear_movement_form()

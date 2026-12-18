@@ -176,3 +176,31 @@ def test_repository_checks_active_vehicle_movements_and_local_photo_path():
     assert repo.is_vehicle_active(9) is False
     assert repo.vehicle_photo_path("abc-123") == "images/abc.jpg"
     assert repo.vehicle_photo_path("missing") is None
+
+
+def test_repository_adapts_movements_for_active_and_today_treeviews():
+    api = FakeApi()
+    api.rows["vehicles"] = [{"id": 4, "plate": "ABC-123"}]
+    api.rows["drivers"] = [{"id": 8, "name": "Νίκος", "surname": "Παπαδόπουλος"}]
+    api.rows["movements"] = [
+        {"id": 10, "movement_number": 12, "vehicle_id": 4, "driver_id": 8,
+         "date": "2026-12-18", "start_km": 100, "end_km": None,
+         "route": "Άργος", "purpose": "Υπηρεσία"},
+        {"id": 9, "movement_number": 11, "vehicle_id": 4, "driver_id": 8,
+         "date": "2026-12-18", "start_km": 80, "end_km": 95,
+         "route": "Καστοριά", "purpose": "Μεταφορά"},
+    ]
+    active, completed = LanFleetRepository(api).movement_rows("2026-12-18")
+    assert active == [(10, 12, "2026-12-18", "Νίκος Παπαδόπουλος",
+                      "ABC-123", 100, "Άργος", "Υπηρεσία")]
+    assert completed == [(9, 11, "2026-12-18", "Νίκος Παπαδόπουλος",
+                          "ABC-123", 80, 95, "Καστοριά", "Μεταφορά", 15)]
+
+
+def test_repository_rejects_movement_with_missing_related_records():
+    import pytest
+    api = FakeApi()
+    api.rows["movements"] = [{"id": 1, "vehicle_id": 404, "driver_id": 8,
+        "date": "2026-12-18", "start_km": 10, "end_km": None}]
+    with pytest.raises(ValueError, match="missing vehicle or driver"):
+        LanFleetRepository(api).movement_rows("2026-12-18")

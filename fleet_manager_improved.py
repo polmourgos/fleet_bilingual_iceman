@@ -4549,6 +4549,8 @@ class FleetManagerImproved(ValidationMixin):
                 return result[0] if result else None
         except Exception as e:
             logging.error(f"Error getting driver ID: {e}")
+            if self.lan_repository:
+                raise
         return None
     
     def _get_vehicle_id(self, plate):
@@ -4561,6 +4563,8 @@ class FleetManagerImproved(ValidationMixin):
             return result[0] if result else None
         except Exception as e:
             logging.error(f"Error getting vehicle ID: {e}")
+            if self.lan_repository:
+                raise
         return None
     
     def _is_vehicle_active(self, vehicle_id):
@@ -4575,6 +4579,8 @@ class FleetManagerImproved(ValidationMixin):
             return self.db.cursor.fetchone()[0] > 0
         except Exception as e:
             logging.error(f"Error checking vehicle status: {e}")
+            if self.lan_repository:
+                raise
         return False
     
     def _refresh_all_data(self):

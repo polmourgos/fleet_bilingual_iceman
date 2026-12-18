@@ -154,3 +154,77 @@ def test_purpose_name_is_trimmed_and_cannot_be_blank():
 def test_pump_accepts_legacy_datetime_text():
     from server.schemas import PumpCreate
     assert PumpCreate(date="2026-12-17 09:30:00", reading=100, liters_dispensed=20).reading == 100
+
+
+def test_fuel_transaction_schema_validates_pump_and_tank_override():
+    from server.schemas import FuelTransactionCreate, PumpReadingUpdate
+    payload = FuelTransactionCreate(
+        vehicle_id=1, driver_id=2, date="2026-12-18", liters=30,
+        pump_reading=1768812, allow_insufficient_tank=True,
+    )
+    assert payload.allow_insufficient_tank is True
+    assert PumpReadingUpdate(new_reading=1768812, notes="Έλεγχος").new_reading == 1768812
+    with pytest.raises(ValidationError):
+        FuelTransactionCreate(vehicle_id=1, driver_id=2, date="18-12-2026", liters=30)
+    with pytest.raises(ValidationError):
+        PumpReadingUpdate(new_reading=-1)
+
+
+def test_fuel_transaction_service_records_fuel_tank_and_pump_atomically(monkeypatch):
+    from server import services
+    calls = []
+    class Result:
+        rowcount = 1
+        def __init__(self, row=None): self.row = row
+        def fetchone(self): return self.row
+    class Connection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=()):
+            calls.append((query, params))
+            if query.startswith("SELECT plate FROM vehicles"): return Result({"plate": "ABC-123"})
+            if query.startswith("SELECT name, surname FROM drivers"): return Result({"name": "Νίκος", "surname": "Παπαδόπουλος"})
+            if "AS balance FROM tank" in query: return Result({"balance": 500.0})
+            if "FROM system_settings" in query: return Result({"id": 7, "setting_value": "1000"})
+            if "INSERT INTO fuel" in query: return Result({"id": 11})
+            if "INSERT INTO tank" in query: return Result({"id": 12})
+            return Result()
+    monkeypatch.setattr(services, "connect", lambda: Connection())
+    result, error = services.create_fuel_transaction({
+        "vehicle_id": 1, "driver_id": 2, "date": "2026-12-18",
+        "liters": 30, "mileage": 12000, "cost": 50, "pump_reading": 1030,
+    })
+    assert error is None
+    assert result["fuel"]["id"] == 11
+    assert result["tank"]["id"] == 12
+    assert result["tank_balance"] == 470
+    assert result["pump_updated"] is True
+    assert any("INSERT INTO pump" in query for query, _ in calls)
+    assert any("UPDATE system_settings" in query for query, _ in calls)
+    assert any("UPDATE app_metadata" in query for query, _ in calls)
+    assert calls[0][0] == "LOCK TABLE tank IN SHARE ROW EXCLUSIVE MODE"
+
+
+def test_fuel_transaction_service_rejects_insufficient_tank_before_inserts(monkeypatch):
+    from server import services
+    calls = []
+    class Result:
+        rowcount = 1
+        def __init__(self, row=None): self.row = row
+        def fetchone(self): return self.row
+    class Connection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=()):
+            calls.append(query)
+            if query.startswith("SELECT plate FROM vehicles"): return Result({"plate": "ABC-123"})
+            if query.startswith("SELECT name, surname FROM drivers"): return Result({"name": "Νίκος", "surname": "Παπαδόπουλος"})
+            if "AS balance FROM tank" in query: return Result({"balance": 5.0})
+            return Result()
+    monkeypatch.setattr(services, "connect", lambda: Connection())
+    result, error = services.create_fuel_transaction({
+        "vehicle_id": 1, "driver_id": 2, "date": "2026-12-18", "liters": 30,
+    })
+    assert result is None
+    assert error == "insufficient_tank"
+    assert not any("INSERT INTO fuel" in query or "INSERT INTO tank" in query for query in calls)

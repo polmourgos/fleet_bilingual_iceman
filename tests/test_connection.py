@@ -90,3 +90,19 @@ def test_authenticate_lan_never_falls_back_when_server_is_unavailable(monkeypatc
     with pytest.raises(RuntimeError, match="offline"):
         authenticate_lan(ConnectionProfile("lan", "http://192.168.1.117:8000"),
                          "operator", "secret")
+
+
+def test_existing_gui_only_allows_local_profile_until_repository_migration():
+    from client.connection import gui_mode_supported
+
+    assert gui_mode_supported(ConnectionProfile(mode="local")) is True
+    assert gui_mode_supported(
+        ConnectionProfile("lan", "http://192.168.1.117:8000")
+    ) is False
+
+
+def test_gui_mode_support_rejects_invalid_profile():
+    from client.connection import gui_mode_supported
+
+    with pytest.raises(ValueError):
+        gui_mode_supported(ConnectionProfile(mode="remote"))

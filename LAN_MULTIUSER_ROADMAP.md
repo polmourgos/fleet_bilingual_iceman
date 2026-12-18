@@ -119,3 +119,11 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - A failed LAN connection is shown as an error and never falls back to local SQLite.
 - Added unit tests for local selection, successful LAN authentication, failed-server behavior and invalid modes.
 - This is a reusable UI component, not yet wired into application startup. The existing LAN startup safety gate remains closed until the remaining GUI screens and session lifecycle are migrated and verified.
+
+
+## Administrator user management API (implementation in progress)
+- Added administrator-only endpoints to list, create and update application users.
+- Returned user records exclude password hashes; passwords are Argon2-hashed and require at least 12 characters.
+- Supports the existing roles `admin`, `operator` and `viewer`, account activation/deactivation and password reset.
+- Database table locking serializes role/activation changes; the API prevents removal of the last active administrator and prevents an administrator from demoting or deactivating their own account.
+- Added strict request validation tests and API-client methods. The Tkinter user-management screen and full database-backed endpoint tests remain to be completed.

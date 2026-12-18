@@ -107,3 +107,7 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - The API client now clears its in-memory JWT, username and role immediately when the server returns HTTP 401, preventing reuse of expired or rejected sessions.
 - The sync monitor now stops polling after a 401 response instead of repeatedly querying with an invalid token; the error callback is notified once.
 - Unit tests cover both client-side session invalidation and monitor shutdown. Full GUI login/logout wiring and a user-facing re-authentication flow remain pending.
+
+## Server-side settings permission correction
+- Central system settings remain readable by authenticated roles, but updates now require the `admin` role specifically; `operator` can no longer modify server-wide settings.
+- Added focused tests for the server role dependency: admin-only access, rejection of operator/viewer, and continued operator access to ordinary record writes.

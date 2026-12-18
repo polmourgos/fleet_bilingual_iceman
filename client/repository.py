@@ -197,6 +197,10 @@ class LanFleetRepository:
     def movements(self):
         return self._all_records("movements")
 
+    def latest_vehicle_km(self, vehicle_id):
+        rows = [row for row in self.movements() if row.get("vehicle_id") == vehicle_id]
+        values = [value for row in rows for value in (row.get("end_km"), row.get("start_km")) if value is not None]
+        return max(values) if values else None
     def movement_rows(self, today):
         """Adapt shared records to the active and completed movement Treeviews."""
         vehicles = {row["id"]: row for row in self.vehicles()}

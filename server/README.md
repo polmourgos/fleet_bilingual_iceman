@@ -7,9 +7,9 @@ The LAN edition is being built in an isolated branch. The existing Tkinter/SQLit
 - Authenticated change-version endpoint.
 - PostgreSQL domain schema migration and concurrency-safe movement number sequence.
 - Read endpoints for vehicles, drivers and movements.
-- Create/update endpoints for vehicles and drivers; create/update endpoints for movements.
+- Create/update endpoints for vehicles, drivers, movements, fuel, tank entries and purposes; create endpoint for pump records; update endpoint for system settings.
 - Role enforcement: admin and operator can read/write; viewer is read-only.
-- Pydantic input validation, parameterized SQL values and transactional data-version increments.
+- Pydantic input validation, parameterized SQL values and transactional data-version increments for all implemented domain writes.
 - The SQLite importer remains guarded and has not been run against the live database.
 
 ## Setup

@@ -148,3 +148,8 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - The existing Tkinter vehicle statistics and fuel-history windows now use those repository methods in LAN mode; local SQLite behavior remains unchanged.
 - Added unit tests for completed/active movement statistics, vehicle profile data, fuel history ordering and missing driver references.
 - This is another migrated report path, not LAN readiness. The static audit still finds many direct SQLite reads/writes in other GUI workflows; startup must remain blocked until they are all accounted for and tested.
+
+## Monthly vehicle report migration
+- Moved the LAN monthly vehicle aggregation into `LanFleetRepository.monthly_vehicle_report()` so the GUI no longer duplicates shared-record joins and calculations.
+- Added tests for date boundaries, completed versus active movements, vehicles without activity, fuel totals, average refill size and km/L efficiency.
+- The GUI now delegates its LAN monthly report data to the tested repository adapter; the local SQLite report path remains unchanged.

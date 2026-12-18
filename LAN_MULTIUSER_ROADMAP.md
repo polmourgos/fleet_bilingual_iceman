@@ -85,3 +85,10 @@ The current bilingual repository uses SQLite through `database.py` and `DB_PATH 
 - Monthly vehicle report calculations now use central vehicle, movement and fuel records in LAN mode, preserving the existing completed-movement and date filters.
 - Dashboard statistics now calculate fleet totals, current-month movements/kilometres/fuel, active movements, tank balance and top five vehicles from shared records in LAN mode.
 - The full multi-sheet Excel export now also reads shared movements, fuel, vehicles and drivers in LAN mode. Other detailed vehicle/driver reports and analytics paths remain. LAN startup remains blocked.
+
+## Detailed vehicle and driver reports LAN integration progress
+- Vehicle movement history and completed-movement summary now use shared movement, vehicle and driver records in LAN mode.
+- Vehicle fuel history and fuel totals/costs now use shared fuel and driver records.
+- Vehicle profile statistics now calculate completed movements, kilometres, average distance, odometer range and active movements from shared records.
+- Driver analytics and all-driver comparison now calculate from shared movements, fuel, vehicles and drivers while retaining the legacy metric definitions and date filters.
+- Analytics adapters fail visibly when related vehicle records are missing. LAN startup remains blocked pending remaining screens, lifecycle, sync and end-to-end verification.

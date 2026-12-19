@@ -4,7 +4,7 @@ Branch: `multiuser-lan`
 
 ## Scope inspected
 
-- `fleet_manager_improved.py` (5,238 lines)
+- `fleet_manager_improved.py` (5,650 lines; latest branch scan)
 - `database.py`
 - `client/api_client.py`
 - `client/sync.py`
@@ -13,7 +13,7 @@ The desktop entry point still constructs `DatabaseManager` directly and authenti
 
 ## Findings
 
-A static scan of `fleet_manager_improved.py` found 125 references to `self.db` calls or direct connection/cursor access. This is not a drop-in database swap.
+A refreshed static scan of `fleet_manager_improved.py` on `multiuser-lan` found 128 source lines referencing `self.db` (including direct SQL, database helper calls, initialization and shutdown). This is a line count, not a count of unique SQL statements; conditional local-mode branches remain intentionally present. The scan confirms the GUI is not a drop-in database swap.
 
 Direct SQL in the GUI covers:
 
@@ -47,4 +47,14 @@ The GUI also calls specialized `DatabaseManager` methods for movement numbering,
 
 ## Current status
 
-The API, PostgreSQL schema/migrations, SQLite import utility, HTTP client, sync monitor and their CI coverage exist. The existing GUI is not yet connected. No real user database has been imported, and no deployment should be attempted until the integration and backup/restore checks are complete.
+The API, PostgreSQL schema/migrations, SQLite import utility, HTTP client, sync monitor and their CI coverage exist. The GUI has repository-backed LAN branches for several workflows (vehicles/drivers, movements, fuel/tank/pump, purposes, dashboard and selected reports/analytics), but application startup still constructs the local `DatabaseManager` and uses the legacy local password dialog. The LAN startup guard remains closed. The remaining direct SQLite references include unmigrated screens/reports/settings and local-mode branches; each must be classified before the guard can be changed. No real user database has been imported, and no deployment should be attempted until integration and backup/restore checks are complete.
+
+## Latest static-scan checkpoint
+
+- Branch: `multiuser-lan`
+- File: `fleet_manager_improved.py`
+- File length: 5,650 lines
+- Lines containing `self.db`, `self.db_manager`, `self.conn` or `self.cursor`: 128
+- Startup still calls `_setup_database()` and `_authenticate_user()` after the LAN safety gate; the standalone `client/login_dialog.py` is not wired into startup.
+- The GUI still uses `DatabaseManager` in local mode, which must remain supported. Therefore the target is not zero `self.db` references; it is zero unguarded local database access in LAN execution paths, verified by tests.
+- Do not enable LAN mode based solely on a lower static-reference count. Require workflow-by-workflow classification, role checks, safe sync callbacks and two-client verification.

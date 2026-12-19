@@ -78,3 +78,39 @@ The 128 matching source lines are distributed across methods as follows (counts 
 | `_refresh_movement_combos` | 4 |
 
 The next review should inspect these methods first, separating their LAN repository branch from their retained local SQLite branch. The remaining one- or two-line references are spread across vehicle/driver CRUD, fuel and pump displays, purpose management, exports, analytics and lifecycle helpers. A reference count alone cannot establish LAN safety: verify that every LAN branch avoids SQLite, propagates API errors, enforces the correct role, and does not overwrite unsaved user input.
+
+
+## Follow-up review: remaining GUI integration risks
+
+Reviewed again on the current `multiuser-lan` branch after the method-level inventory.
+
+### Confirmed safe LAN/local split in reviewed paths
+
+- Vehicle and driver create/update use `LanFleetRepository` in LAN mode; local SQL remains in the local-mode branch.
+- Vehicle/driver deletion is deliberately blocked in LAN mode pending a non-destructive archive policy.
+- Fuel entry uses the atomic server transaction in LAN mode; local SQLite transaction remains separate.
+- Fuel and movement dropdowns, purpose management, movement creation/closing, vehicle lookup and tank display have explicit repository branches.
+- Vehicle photos remain workstation-local and are not written as shared filesystem paths.
+- Movement document generation is file-based and runs on the client after the server returns the movement number. This is consistent with the local-document requirement, but needs a two-client test to verify file naming and print/open behavior on both Windows and Linux.
+
+### Remaining items that must not be mistaken for completed LAN integration
+
+1. **Startup/authentication is still local-only.** The current startup path calls `_setup_database()` and `_authenticate_user()`; these instantiate SQLite and show the legacy password dialog. The standalone connection/login dialog is not wired into startup. LAN mode must not be enabled until the startup flow selects a connection profile first, authenticates against the server, injects the API client/repository and role permissions, and guarantees logout/cleanup.
+2. **Some UI workflows still contain local SQL or local DatabaseManager calls.** The remaining hotspots include pump history/manual reading, detailed vehicle history/profile queries, monthly/Excel exports, dashboard aggregation, driver analytics, backup and local settings. Each requires a method-by-method LAN branch or an explicit decision that the feature is workstation-local.
+3. **Permissions are not yet proven end-to-end.** Repository/server role checks exist, but every mutating GUI action and admin-only control must be checked, including settings and user management. Hiding/disabling a control is not a substitute for server authorization.
+4. **Sync is not yet wired to the main window.** Keep the monitor inactive until startup/session lifecycle is integrated. When wired, refresh only list/counter widgets and preserve unsaved form state; stop polling on logout, 401 and window close.
+5. **Archive policy remains unresolved.** Do not add LAN delete endpoints for vehicles/drivers or enable the existing delete actions. Existing foreign-key behavior can remove dependent history.
+6. **Exports and analytics require parity checks.** Verify date filtering, missing related records, ordering, numeric totals and Greek text/CSV encoding against local-mode outputs before marking each report complete.
+
+### Next implementation order
+
+1. Finish a complete method-level classification of the remaining SQL-backed screens (pump, detailed reports, dashboard, analytics, settings and backup).
+2. Implement explicit server-side read/report operations for the remaining shared-data views and wire the corresponding LAN branches; avoid generic client-side SQL.
+3. Wire the connection-profile and login flow into startup, then inject repository and permissions before building shared-data screens. Keep local mode unchanged and fail closed if the LAN server is unavailable.
+4. Add GUI permission coverage and safe sync lifecycle tests.
+5. Run two-client integration tests, including simultaneous movement creation, fuel/tank transactions, refresh behavior, local document generation/printing and server restart handling.
+6. Only after these pass, consider opening the LAN startup guard and prepare Windows-server/Linux-client deployment and backup/restore instructions.
+
+### CI checkpoint
+
+The GitHub Actions run for commit `a66b547b63f9dc99eaefb256482c1f67fa8c9832` completed with conclusion `success` (workflow: LAN API tests). This confirms only the checks in that workflow; it does not certify full GUI integration or a real two-client LAN deployment.

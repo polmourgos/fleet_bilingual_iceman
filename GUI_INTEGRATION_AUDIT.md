@@ -114,3 +114,17 @@ Reviewed again on the current `multiuser-lan` branch after the method-level inve
 ### CI checkpoint
 
 The GitHub Actions run for commit `a66b547b63f9dc99eaefb256482c1f67fa8c9832` completed with conclusion `success` (workflow: LAN API tests). This confirms only the checks in that workflow; it does not certify full GUI integration or a real two-client LAN deployment.
+
+
+## Final static pass before office validation (2026-12-19)
+
+- Re-scanned the complete `fleet_manager_improved.py` (5,650 lines). There are 128 lines containing references to `self.db`, `self.db_manager`, `self.conn` or `self.cursor`. This is a reference count, not a count of unresolved LAN defects: most are in explicit local-mode branches. Each remaining occurrence must be assessed by its containing method and call path before LAN is enabled.
+- Confirmed that the startup gate still rejects LAN mode via `gui_mode_supported()`. This is intentional and must remain in place until the login/session lifecycle and every shared-data GUI path are wired and covered.
+- Confirmed local backup is blocked in LAN mode with a message that central database backups are a server administrator responsibility; do not generate a misleading client-side SQLite backup of shared data.
+- Confirmed the repository already provides LAN aggregation paths for driver analytics, all-driver summaries, monthly vehicle reports, vehicle statistics and fuel history. The GUI has LAN branches for the corresponding views. These paths still require parity tests against known data before release.
+- The current GUI retains placeholder methods for system statistics, old-data cleanup and editing completed movements. These are not safe to silently expose as finished functionality; completed-movement editing needs a defined audit/history policy, and cleanup must not delete shared operational history.
+- The GitHub Actions run for commit `bf1882ab747b7fcd7ef3496fa9c37893f2e06a24` completed successfully (LAN API tests). This workflow does not exercise the Tkinter GUI or two real workstations.
+
+### Release gate
+
+The software is not yet marked LAN-ready. Before removing the startup gate, complete and test: (a) connection profile/login UI and session injection at startup, (b) role-aware enable/disable behavior for every mutating/admin action, (c) safe refresh/polling lifecycle, (d) explicit server backup/restore procedure, (e) all remaining GUI report/export/settings paths, and (f) automated GUI/repository tests. Then perform the real Windows-server/Linux-client acceptance test at the office. Keep local mode available and unchanged throughout.

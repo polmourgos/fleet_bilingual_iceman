@@ -58,3 +58,23 @@ The API, PostgreSQL schema/migrations, SQLite import utility, HTTP client, sync 
 - Startup still calls `_setup_database()` and `_authenticate_user()` after the LAN safety gate; the standalone `client/login_dialog.py` is not wired into startup.
 - The GUI still uses `DatabaseManager` in local mode, which must remain supported. Therefore the target is not zero `self.db` references; it is zero unguarded local database access in LAN execution paths, verified by tests.
 - Do not enable LAN mode based solely on a lower static-reference count. Require workflow-by-workflow classification, role checks, safe sync callbacks and two-client verification.
+
+
+## Method-level reference inventory (latest scan)
+
+The 128 matching source lines are distributed across methods as follows (counts are matching lines, not necessarily un-migrated LAN operations):
+
+| Method | Matching lines |
+|---|---:|
+| `_update_statistics` | 16 |
+| `_export_excel` | 8 |
+| `_add_fuel` | 7 |
+| `_show_vehicle_statistics` | 6 |
+| `_refill_tank` | 4 |
+| `_load_fuel_combos` | 4 |
+| `_get_monthly_data` | 4 |
+| `_show_vehicle_history` | 4 |
+| `_load_movements` | 4 |
+| `_refresh_movement_combos` | 4 |
+
+The next review should inspect these methods first, separating their LAN repository branch from their retained local SQLite branch. The remaining one- or two-line references are spread across vehicle/driver CRUD, fuel and pump displays, purpose management, exports, analytics and lifecycle helpers. A reference count alone cannot establish LAN safety: verify that every LAN branch avoids SQLite, propagates API errors, enforces the correct role, and does not overwrite unsaved user input.

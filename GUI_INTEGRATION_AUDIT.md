@@ -128,3 +128,26 @@ The GitHub Actions run for commit `a66b547b63f9dc99eaefb256482c1f67fa8c9832` com
 ### Release gate
 
 The software is not yet marked LAN-ready. Before removing the startup gate, complete and test: (a) connection profile/login UI and session injection at startup, (b) role-aware enable/disable behavior for every mutating/admin action, (c) safe refresh/polling lifecycle, (d) explicit server backup/restore procedure, (e) all remaining GUI report/export/settings paths, and (f) automated GUI/repository tests. Then perform the real Windows-server/Linux-client acceptance test at the office. Keep local mode available and unchanged throughout.
+
+
+## Report/export review (2026-12-22)
+
+Reviewed the current LAN branches for the following desktop workflows:
+
+- Monthly vehicle report: `_get_monthly_data()` returns `LanFleetRepository.monthly_vehicle_report()` in LAN mode. The repository reads all pages of vehicles, movements and fuel through the API and calculates completed movements, kilometres, fuel totals, refills and efficiency.
+- System dashboard statistics: `_update_statistics()` reads vehicles, drivers, movements, fuel and tank entries from the repository in LAN mode. No local SQLite query is executed in that branch.
+- Vehicle movement history and statistics: `_show_vehicle_history()` and `_show_vehicle_statistics()` use shared repository reads in LAN mode and retain local SQL only in their local-mode branches.
+- Vehicle fuel history: `_show_vehicle_fuel_history()` uses the repository's shared fuel history mapping in LAN mode.
+- CSV movement/fuel exports: `_export_movements_csv()` and `_export_fuel_csv()` build export rows from API-backed records in LAN mode.
+- Excel export: `_export_excel()` builds movement, fuel, vehicle and driver sheets from API-backed records in LAN mode.
+- Driver analytics and comparison: the GUI delegates to `driver_analytics()` and `all_drivers_summary()` in the LAN repository.
+- Pump history: `_show_pump_history()` uses shared API records in LAN mode; it intentionally displays the latest 50 rows.
+
+The repository already has automated tests for full-page pagination, monthly vehicle aggregation, vehicle statistics, vehicle fuel history, driver analytics and all-driver summaries. The report/export review was a source-level integration review; it is not a GUI runtime test and does not establish parity against a live PostgreSQL dataset.
+
+### Remaining report/export validation
+
+1. Compare generated CSV and Excel contents against a controlled fixture with Greek names, missing optional fields, active movements and multiple pages of records.
+2. Run the same fixture through local SQLite and LAN repository paths and compare totals, row ordering and date boundaries.
+3. Exercise file creation and opening on Windows and Linux.
+4. Keep the LAN startup gate closed until the connection/login/session flow and all other shared-data screens have passed their respective tests.

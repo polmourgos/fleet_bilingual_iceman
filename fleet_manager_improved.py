@@ -5298,9 +5298,15 @@ Database: SQLite3
         btn_cancel.pack(side="right", padx=(5, 0))
     
     def _edit_completed_movement(self, event):
-        """Edit completed movement"""
-        # Implementation for editing completed movements
-        pass
+        """Explain why completed records are read-only until audit history exists."""
+        messagebox.showwarning(
+            "Κλειδωμένη ολοκληρωμένη κίνηση",
+            "Η επεξεργασία ολοκληρωμένων κινήσεων δεν είναι ακόμη διαθέσιμη. "
+            "Για να προστατεύεται το ιστορικό, πρέπει πρώτα να υλοποιηθεί "
+            "καταγραφή αλλαγών (ποιος, πότε και τι τροποποίησε) και αντίστοιχη "
+            "υποστήριξη από τον κεντρικό server.",
+            parent=self.root,
+        )
     
     # Driver Analytics Methods
     def _load_analytics_drivers(self):

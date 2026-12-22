@@ -5080,14 +5080,49 @@ class FleetManagerImproved(ValidationMixin):
             messagebox.showerror(tr("general_error_title", self.language), f"Σφάλμα backup: {str(e)}")
     
     def _show_system_stats(self):
-        """Show comprehensive system statistics"""
-        # Implementation for system statistics
-        pass
-    
+        """Open a separate, read-only view of the current fleet statistics."""
+        try:
+            self._update_statistics()
+            summary = self.stats_text.get("1.0", tk.END).strip()
+            if not summary:
+                summary = "Δεν υπάρχουν διαθέσιμα στατιστικά στοιχεία."
+
+            window = tk.Toplevel(self.root)
+            window.title(tr("menu_system_stats", self.language))
+            window.geometry("620x520")
+            window.minsize(480, 360)
+            window.configure(bg=THEMES[self.current_theme]["bg"])
+            frame = tk.Frame(window, bg=THEMES[self.current_theme]["bg"])
+            frame.pack(fill="both", expand=True, padx=14, pady=14)
+            view = tk.Text(
+                frame, wrap=tk.WORD, font=FONT_NORMAL,
+                bg=THEMES[self.current_theme]["entry_bg"],
+                fg=THEMES[self.current_theme]["fg"],
+                relief="flat", borderwidth=1,
+            )
+            scrollbar = ttk.Scrollbar(frame, orient="vertical", command=view.yview)
+            view.configure(yscrollcommand=scrollbar.set)
+            view.pack(side="left", fill="both", expand=True)
+            scrollbar.pack(side="right", fill="y")
+            view.insert("1.0", summary)
+            view.configure(state="disabled")
+        except Exception as exc:
+            logging.exception("Unable to display system statistics")
+            messagebox.showerror(
+                tr("general_error_title", self.language),
+                f"Δεν ήταν δυνατή η εμφάνιση των στατιστικών: {exc}",
+                parent=self.root,
+            )
+
     def _cleanup_old_data(self):
-        """Cleanup old data with user confirmation"""
-        # Implementation for data cleanup
-        pass
+        """Keep operational history intact until a retention policy is approved."""
+        messagebox.showwarning(
+            tr("menu_cleanup", self.language),
+            "Η εκκαθάριση παλαιών δεδομένων είναι απενεργοποιημένη. "
+            "Πριν διαγραφεί οποιοδήποτε ιστορικό κινήσεων ή καυσίμων, "
+            "χρειάζεται εγκεκριμένη πολιτική διατήρησης και ελεγμένο αντίγραφο ασφαλείας.",
+            parent=self.root,
+        )
     
     def _show_help(self):
         """Show help dialog"""

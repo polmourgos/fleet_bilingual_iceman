@@ -151,3 +151,16 @@ The repository already has automated tests for full-page pagination, monthly veh
 2. Run the same fixture through local SQLite and LAN repository paths and compare totals, row ordering and date boundaries.
 3. Exercise file creation and opening on Windows and Linux.
 4. Keep the LAN startup gate closed until the connection/login/session flow and all other shared-data screens have passed their respective tests.
+
+
+## Server-side role enforcement review (2026-12-22)
+
+Reviewed the FastAPI route dependencies in `server/main.py`:
+
+- Read endpoints for vehicles, drivers, movements, fuel, tank, pump, purposes and settings use the read-role policy.
+- Record creation and updates use the write-role policy, including movement closure, tank/pump operations and purpose changes.
+- Fuel transaction creation is a write-role operation and remains a single server-side transaction.
+- Updating system settings and all user-management endpoints require the administrator role.
+- The standalone fuel-create endpoint intentionally rejects direct creation so callers must use the atomic fuel transaction endpoint.
+
+This confirms server-side role dependencies are present on the reviewed routes. It does not replace endpoint-level authorization tests, nor does it prove every GUI control is appropriately hidden/disabled. The server remains the security boundary; client-side permission checks are only a user-interface safeguard.

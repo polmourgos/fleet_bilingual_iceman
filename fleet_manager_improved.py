@@ -563,14 +563,28 @@ class FleetManagerImproved(ValidationMixin):
             menu.entryconfigure(index, state=state)
 
     def _clear_lan_session(self):
-        """Clear credentials and role state when a LAN session ends."""
-        if self.sync_monitor is not None:
-            self.sync_monitor.stop()
-            self.sync_monitor = None
-        if self.api_client is not None:
-            self.api_client.logout()
+        """Clear local session state even if remote logout cannot reach the server."""
+        # Drop local references first: logout is best-effort and may fail when
+        # the server is offline. A network error must never retain a live token
+        # or role object in the GUI instance.
+        api_client = self.api_client
+        sync_monitor = self.sync_monitor
         self.api_client = None
+        self.sync_monitor = None
         self.permissions = None
+
+        if sync_monitor is not None:
+            try:
+                sync_monitor.stop()
+            except Exception as exc:
+                logging.warning("Could not stop LAN sync monitor cleanly: %s", exc)
+
+        if api_client is not None:
+            try:
+                api_client.logout()
+            except Exception as exc:
+                logging.warning("Remote LAN logout failed during local cleanup: %s", exc)
+
         if self.user_management_menu is not None:
             try:
                 menu, index = self.user_management_menu

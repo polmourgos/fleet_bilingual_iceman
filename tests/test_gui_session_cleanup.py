@@ -59,12 +59,13 @@ def test_on_close_exception_path_attempts_lan_session_cleanup():
         node for node in ast.walk(tree)
         if isinstance(node, ast.FunctionDef) and node.name == "_on_close"
     )
-    handlers = [node for node in method.handlers if node.type is not None]
-    assert handlers
+    try_nodes = [node for node in ast.walk(method) if isinstance(node, ast.Try)]
+    assert try_nodes
     assert any(
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "_clear_lan_session"
-        for handler in handlers
+        for try_node in try_nodes
+        for handler in try_node.handlers
         for node in ast.walk(handler)
     )

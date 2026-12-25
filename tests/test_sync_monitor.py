@@ -61,3 +61,33 @@ def test_sync_monitor_stops_after_unauthorized_session_error():
     assert not monitor.running
     assert len(errors) == 1
     assert not root.callbacks
+
+
+def test_sync_monitor_reports_offline_error_and_keeps_polling():
+    from client.api_client import ApiError
+
+    root = FakeRoot()
+    errors = []
+    api = FakeApi()
+    monitor = SyncMonitor(root, api, lambda *_: None, on_error=errors.append)
+    monitor.start()
+    api.error = ApiError(0, "server offline")
+
+    root.run_next()
+
+    assert monitor.running
+    assert len(errors) == 1
+    assert len(root.callbacks) == 1
+
+
+def test_sync_monitor_stop_cancels_pending_callback():
+    root = FakeRoot()
+    api = FakeApi()
+    monitor = SyncMonitor(root, api, lambda *_: None)
+    monitor.start()
+    assert len(root.callbacks) == 1
+
+    monitor.stop()
+
+    assert not monitor.running
+    assert not root.callbacks

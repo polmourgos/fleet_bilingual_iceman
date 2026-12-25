@@ -5643,6 +5643,12 @@ Database: SQLite3
                 
         except Exception as e:
             logging.error(f"Error during application close: {e}")
+            # Even an unexpected close-handler error must not leave a LAN token
+            # or scheduled polling callback alive in the GUI instance.
+            try:
+                self._clear_lan_session()
+            except Exception as cleanup_error:
+                logging.warning("LAN session cleanup failed during forced close: %s", cleanup_error)
             self.root.destroy()
 
     def _update_font_sizes(self, screen_width, screen_height):

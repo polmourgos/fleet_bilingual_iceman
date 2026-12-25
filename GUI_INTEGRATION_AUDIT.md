@@ -174,3 +174,5 @@ This confirms server-side role dependencies are present on the reviewed routes. 
 - These tests validate the `SyncMonitor` component in isolation. They do **not** mean it is wired into the main GUI: startup still does not attach a monitor or define a safe refresh callback.
 - Latest CI status at this checkpoint: the close-cleanup test workflow passed after correcting the test's AST traversal. The latest sync-monitor test workflow is running; its final result must be checked before treating the added tests as green.
 - LAN startup remains intentionally blocked. No live SQLite import, production database operation, or office deployment was performed.
+
+- A further sync lifecycle edge case is now covered: if the initial `/api/v1/sync/version` request returns HTTP 401 before polling begins, `SyncMonitor.start()` stops immediately instead of scheduling repeated requests. The regression test and implementation both passed GitHub Actions.

@@ -50,3 +50,21 @@ def test_lan_session_cleanup_handles_sync_stop_failure():
     ]
     assert len(stop_calls) == 1
     assert any(isinstance(node, ast.Try) for node in ast.walk(method))
+
+
+def test_on_close_exception_path_attempts_lan_session_cleanup():
+    source = Path("fleet_manager_improved.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    method = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "_on_close"
+    )
+    handlers = [node for node in method.handlers if node.type is not None]
+    assert handlers
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "_clear_lan_session"
+        for handler in handlers
+        for node in ast.walk(handler)
+    )

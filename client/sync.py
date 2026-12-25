@@ -29,6 +29,9 @@ class SyncMonitor:
         try:
             self._version = self.api_client.sync_version()
         except Exception as exc:
+            # An already-expired/disabled session must not start a polling loop.
+            if getattr(exc, "status_code", None) == 401:
+                self.stop()
             if self.on_error:
                 self.on_error(exc)
         self._schedule()

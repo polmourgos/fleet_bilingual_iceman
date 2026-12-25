@@ -164,3 +164,13 @@ Reviewed the FastAPI route dependencies in `server/main.py`:
 - The standalone fuel-create endpoint intentionally rejects direct creation so callers must use the atomic fuel transaction endpoint.
 
 This confirms server-side role dependencies are present on the reviewed routes. It does not replace endpoint-level authorization tests, nor does it prove every GUI control is appropriately hidden/disabled. The server remains the security boundary; client-side permission checks are only a user-interface safeguard.
+
+
+## Follow-up verification (2026-12-25)
+
+- The GUI close handler now attempts `_clear_lan_session()` even if an unexpected exception occurs while closing. The cleanup clears in-memory API/permission references first and treats remote logout as best-effort.
+- Regression coverage verifies the forced-close cleanup path.
+- `tests/test_sync_monitor.py` covers version-change notifications, minimum polling interval, stopping on HTTP 401, offline error reporting with continued polling, and cancellation of a pending callback.
+- These tests validate the `SyncMonitor` component in isolation. They do **not** mean it is wired into the main GUI: startup still does not attach a monitor or define a safe refresh callback.
+- Latest CI status at this checkpoint: the close-cleanup test workflow passed after correcting the test's AST traversal. The latest sync-monitor test workflow is running; its final result must be checked before treating the added tests as green.
+- LAN startup remains intentionally blocked. No live SQLite import, production database operation, or office deployment was performed.

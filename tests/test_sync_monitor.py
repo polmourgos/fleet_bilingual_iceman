@@ -91,3 +91,20 @@ def test_sync_monitor_stop_cancels_pending_callback():
 
     assert not monitor.running
     assert not root.callbacks
+
+
+
+def test_sync_monitor_does_not_schedule_when_initial_version_is_unauthorized():
+    from client.api_client import ApiError
+
+    root = FakeRoot()
+    errors = []
+    api = FakeApi()
+    api.error = ApiError(401, "session expired")
+    monitor = SyncMonitor(root, api, lambda *_: None, on_error=errors.append)
+
+    monitor.start()
+
+    assert not monitor.running
+    assert len(errors) == 1
+    assert not root.callbacks

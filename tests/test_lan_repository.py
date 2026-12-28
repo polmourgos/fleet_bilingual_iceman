@@ -390,3 +390,46 @@ def test_repository_builds_monthly_vehicle_report_from_shared_data():
     assert rows[1]["plate"] == "XYZ-999"
     assert rows[1]["total_movements"] == 0
     assert rows[1]["total_fuel"] == 0
+
+
+def test_all_drivers_summary_reads_each_shared_resource_only_once():
+    api = FakeApi()
+    api.rows["drivers"] = [
+        {"id": 8, "name": "Νίκος"},
+        {"id": 9, "name": "Μαρία"},
+    ]
+    api.rows["movements"] = [
+        {"id": 1, "driver_id": 8, "date": "2026-02-01",
+         "start_km": 100, "end_km": 200},
+        {"id": 2, "driver_id": 9, "date": "2026-02-02",
+         "start_km": 50, "end_km": None},
+        {"id": 3, "driver_id": 8, "date": "2026-01-31",
+         "start_km": 200, "end_km": 250},
+    ]
+    api.rows["fuel"] = [
+        {"id": 1, "driver_id": 8, "date": "2026-02-03", "liters": 20, "cost": 30},
+        {"id": 2, "driver_id": 9, "date": "2026-02-04", "liters": 5, "cost": 8},
+        {"id": 3, "driver_id": 8, "date": "2026-01-30", "liters": 10, "cost": 12},
+    ]
+
+    summary = LanFleetRepository(api).all_drivers_summary(
+        "2026-02-01", "2026-02-28"
+    )
+
+    assert summary == [
+        {
+            "driver_id": 8, "driver_name": "Νίκος",
+            "total_movements": 1, "total_kilometers": 100,
+            "total_fuel_liters": 20.0, "total_fuel_cost": 30.0,
+            "avg_consumption": 5.0, "avg_cost_per_km": 0.3,
+        },
+        {
+            "driver_id": 9, "driver_name": "Μαρία",
+            "total_movements": 1, "total_kilometers": 0,
+            "total_fuel_liters": 5.0, "total_fuel_cost": 8.0,
+            "avg_consumption": 0, "avg_cost_per_km": 0,
+        },
+    ]
+    assert [(call[1], call[3]) for call in api.calls] == [
+        ("drivers", 0), ("movements", 0), ("fuel", 0)
+    ]

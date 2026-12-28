@@ -33,13 +33,25 @@ def _call_names(node):
     return names
 
 
+def _top_level_statement_index(method, call_name):
+    for index, statement in enumerate(method.body):
+        if any(
+            isinstance(node, ast.Call)
+            and (
+                (isinstance(node.func, ast.Name) and node.func.id == call_name)
+                or (isinstance(node.func, ast.Attribute) and node.func.attr == call_name)
+            )
+            for node in ast.walk(statement)
+        ):
+            return index
+    raise AssertionError(f"Call {call_name} not found in startup")
+
+
 def test_startup_checks_gui_mode_before_opening_sqlite_or_local_login():
     method = _startup_method()
-    calls = _call_names(method)
-    gate_index = calls.index("gui_mode_supported")
-    assert gate_index < calls.index("_setup_database")
-    assert gate_index < calls.index("_authenticate_user")
-
+    gate_index = _top_level_statement_index(method, "gui_mode_supported")
+    assert gate_index < _top_level_statement_index(method, "_setup_database")
+    assert gate_index < _top_level_statement_index(method, "_authenticate_user")
 
 def test_lan_gate_shows_warning_destroys_window_and_returns():
     method = _startup_method()
@@ -68,11 +80,7 @@ def test_lan_gate_shows_warning_destroys_window_and_returns():
 
 def test_startup_does_not_construct_database_before_connection_gate():
     method = _startup_method()
-    top_level_calls = [
-        node.func.attr if isinstance(node.func, ast.Attribute)
-        else node.func.id if isinstance(node.func, ast.Name)
-        else None
-        for node in method.body if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
-    ]
-    assert top_level_calls.index("_setup_window") < top_level_calls.index("_setup_database")
-    assert top_level_calls.index("_setup_database") < top_level_calls.index("_authenticate_user")
+    gate_index = _top_level_statement_index(method, "gui_mode_supported")
+    database_index = _top_level_statement_index(method, "_setup_database")
+    assert gate_index < database_index
+    assert database_index < _top_level_statement_index(method, "_authenticate_user")

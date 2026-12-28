@@ -56,7 +56,7 @@ def test_lan_gate_shows_warning_destroys_window_and_returns():
             isinstance(child, ast.Call)
             and isinstance(child.func, ast.Name)
             and child.func.id == "gui_mode_supported"
-            for child in ast.walk(child_test := node.test)
+            for child in ast.walk(node.test)
         )
     )
     branch_calls = _call_names(ast.Module(body=gate_if.body, type_ignores=[]))

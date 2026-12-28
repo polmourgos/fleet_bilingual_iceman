@@ -234,19 +234,44 @@ class LanFleetRepository:
         return analytics
 
     def all_drivers_summary(self, start_date=None, end_date=None):
+        """Build the drivers overview from one shared-data read per resource."""
+        drivers = self.drivers()
+        movements = self.movements()
+        fuels = self.fuel_entries()
         summary = []
-        for driver in self.drivers():
-            analytics = self.driver_analytics(driver["id"], start_date, end_date)
-            if analytics:
-                summary.append({
-                    "driver_id": driver["id"], "driver_name": analytics["driver_name"],
-                    "total_movements": analytics["total_movements"],
-                    "total_kilometers": analytics["total_kilometers"],
-                    "total_fuel_liters": analytics["total_fuel_liters"],
-                    "total_fuel_cost": analytics["total_fuel_cost"],
-                    "avg_consumption": analytics["avg_consumption_km_per_liter"],
-                    "avg_cost_per_km": analytics["avg_cost_per_km"],
-                })
+
+        for driver in drivers:
+            driver_id = driver.get("id")
+            driver_movements = [
+                row for row in movements
+                if row.get("driver_id") == driver_id
+                and self._within_date_range(row.get("date"), start_date, end_date)
+            ]
+            completed = [
+                row for row in driver_movements if row.get("end_km") is not None
+            ]
+            total_km = sum(
+                (row.get("end_km") or 0) - (row.get("start_km") or 0)
+                for row in completed
+            )
+            driver_fuel = [
+                row for row in fuels
+                if row.get("driver_id") == driver_id
+                and self._within_date_range(row.get("date"), start_date, end_date)
+            ]
+            total_liters = sum(float(row.get("liters") or 0) for row in driver_fuel)
+            total_cost = sum(float(row.get("cost") or 0) for row in driver_fuel)
+            summary.append({
+                "driver_id": driver_id,
+                "driver_name": driver.get("name", ""),
+                "total_movements": len(driver_movements),
+                "total_kilometers": total_km,
+                "total_fuel_liters": total_liters,
+                "total_fuel_cost": total_cost,
+                "avg_consumption": round(total_km / total_liters, 2) if total_liters > 0 else 0,
+                "avg_cost_per_km": round(total_cost / total_km, 3) if total_km > 0 else 0,
+            })
+
         return sorted(summary, key=lambda item: item["total_kilometers"], reverse=True)
     def monthly_vehicle_report(self, month, year):
         """Aggregate monthly movement and fuel metrics for every shared vehicle."""

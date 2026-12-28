@@ -71,7 +71,7 @@ def authenticate_lan(profile, username, password, timeout=5.0):
     api.login(username, password)
     return api
 
- 
+
 def gui_mode_supported(profile):
     """Whether the existing Tkinter GUI can safely run with this profile.
 
